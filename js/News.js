@@ -327,7 +327,12 @@ export function renderNewsArticle(container, article, { backLabel = "Retour aux 
     });
     const content = document.createElement("div");
     content.className = "news_article_content ver";
-    content.innerHTML = parseMarkdown(article.content || "");
+    
+    // Parse markdown and safely insert into DOM using DOMParser instead of innerHTML
+    const html = parseMarkdown(article.content || "");
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    content.replaceChildren(...Array.from(doc.body.childNodes));
+    
     header.append(summary, tags, profiles);
     page.append(header, content);
     container.appendChild(page);

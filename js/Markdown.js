@@ -29,15 +29,16 @@ function parseInline(value) {
     result = result.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`));
     result = result.replace(/!\[([^\]]*)\]\(([^\s)]+)(?:\s+["']([^"']*)["'])?\)/g,
         (_, alt, source, title) => isSafeMarkdownUrl(source, true)
-            ? keep(`<img src="${source}" alt="${alt}"${title ? ` title="${title}"` : ''}>`)
-            : alt);
+            ? keep(`<img src="${source}" alt="${escapeHtml(alt)}"${title ? ` title="${escapeHtml(title)}"` : ''}>`)
+            : escapeHtml(alt));
     result = result.replace(/\[([^\]]+)\]\(([^\s)]+)(?:\s+["']([^"']*)["'])?\)/g,
         (_, label, href, title) => isSafeMarkdownUrl(href)
-            ? keep(`<a href="${href}"${title ? ` title="${title}"` : ''}>${label}</a>`)
-            : label);
-    result = result.replace(/(\*\*|__)(.+?)\1/g, '<strong>$2</strong>');
-    result = result.replace(/(~~)(.+?)\1/g, '<del>$2</del>');
-    result = result.replace(/(?<!\w)(\*|_)([^*_\n]+?)\1(?!\w)/g, '<em>$2</em>');
+            ? keep(`<a href="${href}"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</a>`)
+            : escapeHtml(label));
+    // Captured groups $2 are already escaped by escapeHtml() before regex, but re-escape for defense-in-depth
+    result = result.replace(/(\*\*|__)(.+?)\1/g, (_, delim, content) => `<strong>${escapeHtml(content)}</strong>`);
+    result = result.replace(/(~~)(.+?)\1/g, (_, delim, content) => `<del>${escapeHtml(content)}</del>`);
+    result = result.replace(/(?<!\w)(\*|_)([^*_\n]+?)\1(?!\w)/g, (_, delim, content) => `<em>${escapeHtml(content)}</em>`);
 
     return result.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[index]);
 }

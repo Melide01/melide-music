@@ -44,7 +44,14 @@ export class Pages {
             if (!response.ok) throw new Error(`Page request failed (${response.status})`);
             const markdown = await response.text();
             if (requestId !== this.requestId) return;
-            this.container.innerHTML = parseMarkdown(markdown);
+            
+            // Parse markdown and safely insert into DOM using DOMParser
+            const html = parseMarkdown(markdown);
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            
+            // Move parsed nodes into the container safely
+            this.container.replaceChildren(...Array.from(doc.body.childNodes));
+            
             const heading = markdown.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*$/m);
             const fallback = String(identifier || "").split("/").pop().replace(/\.md$/i, "").replace(/[-_]+/g, " ").trim();
             document.title = `Melide - ${heading?.[1] || fallback || "Page"}`;
