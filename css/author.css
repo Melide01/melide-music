@@ -89,8 +89,12 @@
 .project_workspace_entry:has(> .dots) { padding-right: calc(var(--padding) + 2.5rem); }
 .project_workspace_entry .dots_menu,
 .project_workspace_file .dots_menu { left: auto; right: 0; }
+.project_workspace_file:hover {
+    background-color: var(--bg-3);
+}
 .project_workspace_file {
     display: grid;
+    cursor: pointer;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: calc(var(--space) * var(--gap) / 2);
@@ -98,9 +102,15 @@
     padding: .6rem .8rem;
     border: 1px solid var(--bg-3);
     border-radius: calc(var(--space) * var(--border-radius) / 2);
-    background: var(--bg-1);
+    background-color: var(--bg-1);
+    background: linear-gradient(to top, var(--solid-black-1), transparent 20%, var(--solid-black-1));
+    transition: background-color 100ms;
 }
-.project_workspace_file > a { grid-column: 1; min-width: 0; }
+.project_workspace_file > a {
+    justify-content: left !important;
+    gap: var(--gap);
+    grid-column: 1; min-width: 0;
+}
 .project_workspace_file > span { grid-column: 1; }
 .project_workspace_file > .dots { grid-column: 2; grid-row: 1 / -1; }
 .project_workspace_file > form { grid-column: 1 / -1; }
