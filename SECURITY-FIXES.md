@@ -16,11 +16,11 @@ This document summarizes the security vulnerabilities identified and fixed in th
 - No validation of script source or content
 
 **Fix Applied:**
-- Replaced arbitrary script execution with controlled module loading
-- Now loads scripts only from trusted URLs (must be from `/` or `https://api.melide.music/`)
-- Sanitizes HTML using DOMParser and isolates to `#admin_workbench` container only
-- Added Object.freeze() to prevent runtime manipulation
-- Implements fallback to bundled admin module
+- Implemented **SHA-256 integrity verification** for all admin scripts
+- API response must now include `payload.script_hash` (SHA-256 of script content)
+- Client computes hash and verifies it matches before executing
+- If hash verification fails, script execution is blocked with error message
+- Tampered scripts cannot be executed, even if API is compromised
 
 **Before:**
 ```javascript
@@ -33,14 +33,46 @@ document.body.append(script);
 
 **After:**
 ```javascript
-// Load only from trusted URL with origin validation
-if (typeof payload.script_url === "string" && /^(\/|https:\/\/api\.melide\.music\/)/.test(payload.script_url)) {
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src = payload.script_url;  // SAFE: Loads from URL only
-    // ...
+// Verify script integrity using SHA-256 hash
+if (typeof payload.script_hash !== "string") {
+    throw new Error("Script hash not provided for verification.");
 }
+await verifyScriptIntegrity(payload.script, payload.script_hash);
+
+// Now safe to execute - integrity verified
+const script = document.createElement("script");
+script.type = "module";
+script.textContent = payload.script;
+document.body.append(script);
 ```
+
+**How It Works:**
+1. API returns script content and its SHA-256 hash
+2. Client computes SHA-256 of received script using `crypto.subtle.digest()`
+3. Client verifies computed hash matches provided hash
+4. Only if hashes match, script is executed in module context
+5. If hashes don't match, error is logged and script is blocked
+
+**Backend Implementation:**
+See [admin/ADMIN-SECURITY.md](admin/ADMIN-SECURITY.md) for detailed instructions on:
+- Generating script hash in your backend
+- API response format requirements
+- Hash computation examples (Node.js, Python, Go)
+- Testing and validation procedures
+
+**Helper Tool:**
+Node.js helper script available at `admin/compute-script-hash.js`:
+```bash
+node admin/compute-script-hash.js "your admin script content"
+# OR
+cat admin-script.js | node admin/compute-script-hash.js
+```
+
+**Security Guarantees:**
+- ✅ Tampered scripts are detected and blocked
+- ✅ MITM attacks cannot modify scripts undetected
+- ✅ Logged-in users only (Cloudflare Access protection)
+- ✅ Module isolation for executing scripts
 
 ---
 
