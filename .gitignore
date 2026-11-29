@@ -6,3 +6,10 @@
 .env.*
 !.env.example
 **/.dev.vars
+
+# Admin documentation and generated files
+admin/*.md
+ADMIN*.md
+admin/dist/
+admin/.cache/
+admin/*.min.js
