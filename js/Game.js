@@ -1,6 +1,6 @@
 import { Hero } from "/js/Hero.js";
 import { SuperPage } from "/js/SuperPage.js";
-import { getRemainingTime } from "/js/Utils.js";
+import { getRemainingTime, isShopLink } from "/js/Utils.js";
 
 export class VideoGame {
     constructor(project = {}) {
@@ -99,7 +99,7 @@ export class VideoGame {
 
     createAuthorDisplay() { const display = document.createElement("div"); display.className = "hor pfp_display"; this.authorProfiles().forEach(author => { const span = document.createElement("span"); span.dataset.name = author.name || "Auteur"; const image = document.createElement("img"); image.src = author.thumbnail || "/assets/mld_logo_all_white.png"; image.alt = author.name || ""; span.appendChild(image); display.appendChild(span); }); return display; }
 
-    createLinkDisplay() { const actions = document.createElement("div"); actions.className = "ver call_action align"; this.links.forEach(link => { const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; anchor.target = "_blank"; anchor.rel = "noreferrer"; const icon = document.createElement("i"); icon.className = service.icon; const label = document.createElement("p"); label.textContent = link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); }); return actions; }
+    createLinkDisplay() { const actions = document.createElement("div"); actions.className = "ver call_action align"; this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); }); return actions; }
 
     linkService(url) {
         if (/store\.steampowered|steamcommunity/i.test(url)) return { icon: "fa-brands fa-steam", label: "Steam" };

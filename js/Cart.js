@@ -255,7 +255,8 @@ export class Cart {
         loginHint.textContent = "Connectez-vous avec Google via le bouton Connect avant de finaliser la commande.";
         form.appendChild(loginHint);
         const fields = [
-            ["name", "Nom complet", "text", true],
+            ["first_name", "Prénom", "text", true],
+            ["last_name", "Nom", "text", true],
             ["address1", "Adresse", "text", true],
             ["address2", "Complément d'adresse", "text", false],
             ["city", "Ville", "text", true],
@@ -270,7 +271,7 @@ export class Cart {
             const input = document.createElement("input");
             input.name = name;
             input.type = type;
-            input.autocomplete = name === "address1" ? "address-line1" : name === "postal_code" ? "postal-code" : name === "name" ? "name" : name;
+            input.autocomplete = name === "address1" ? "address-line1" : name === "postal_code" ? "postal-code" : name === "first_name" ? "given-name" : name === "last_name" ? "family-name" : name;
             input.required = required;
             if (name === "country_code") {
                 input.value = "FR";
@@ -316,6 +317,7 @@ export class Cart {
             checkout.disabled = true;
             try {
                 const shipping = Object.fromEntries(new FormData(form).entries());
+                shipping.name = `${shipping.first_name.trim()} ${shipping.last_name.trim()}`;
                 await onSubmit(checkoutItems(), shipping, this.promoCode || undefined);
             } catch (requestError) {
                 const message = requestError.message || "Impossible de démarrer le paiement.";

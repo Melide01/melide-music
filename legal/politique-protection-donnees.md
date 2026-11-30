@@ -1,6 +1,6 @@
 # Politique de protection des données personnelles
 
-*Dernière mise à jour : 01/11/2026*
+*Dernière mise à jour : 29/11/2026*
 
 ## Responsable du traitement
 
@@ -50,13 +50,13 @@ Ces données sont conservées dans la base D1 et, pour les photos converties, le
 
 Le panier est conservé dans le navigateur sous la forme d'identifiants de variantes et de quantités. Lors de la validation, le Worker vérifie les articles et leurs prix à partir de la base de données ; les prix ou informations de paiement fournis par le navigateur ne font pas autorité.
 
-Pour créer et suivre une commande, le site traite notamment l'identifiant du compte, l'adresse e-mail, les articles, les quantités, le montant, la devise, le statut et les dates de commande. Pour une commande payante, le formulaire demande les informations nécessaires à la livraison : nom, adresse, ville, code postal, pays et, facultativement, complément d'adresse, région et téléphone. Ces informations sont enregistrées dans la base de commandes.
+Pour créer et suivre une commande, le site traite notamment l'identifiant du compte, l'adresse e-mail, les articles, les quantités, le montant, la devise, le statut et les dates de commande. Pour une commande physique payante, le formulaire demande les informations nécessaires à la livraison : prénom, nom, adresse, ville, code postal, pays et, facultativement, complément d'adresse, région et téléphone. Ces informations sont enregistrées dans la base de commandes.
 
 Les paiements payants sont effectués sur la page de paiement hébergée par **PayPal**. Le site transmet à PayPal les données nécessaires à la session de paiement, dont l'adresse e-mail, les articles, le montant et la référence de commande. Les données de carte ou de compte sont saisies auprès de PayPal et ne sont pas enregistrées dans la base du site. PayPal traite ces données selon sa [politique de confidentialité](https://www.paypal.com/privacy).
 
 **Resend** envoie les confirmations de commande, y compris les commandes payantes et gratuites. Les données nécessaires à l'envoi peuvent inclure l'adresse e-mail, les articles, le montant, la référence ou le lien de commande, les liens de téléchargement éventuels et, si une adresse est présente, les informations de livraison.
 
-La boutique ne transmet pas actuellement les commandes à Printful ou à un autre prestataire de fulfillment. La livraison et l'exécution des commandes payantes ne sont donc pas automatisées par cette intégration.
+Le responsable peut consulter et traiter manuellement les commandes et les informations de livraison, notamment en exportant les commandes sélectionnées dans un fichier CSV pour préparer leur exécution. Ce fichier contient des données personnelles et doit être conservé de façon sécurisée puis supprimé lorsqu'il n'est plus nécessaire. Lorsqu'un prestataire tel que Lulu ou Printful est chargé de produire et livrer un article, les données nécessaires à son exécution peuvent lui être transmises. La livraison et l'exécution des commandes ne sont pas automatisées par la boutique.
 
 ## Cookies et stockage dans le navigateur
 
@@ -72,12 +72,14 @@ Vous pouvez demander l'accès, la rectification ou la suppression des données v
 
 ## Prestataires et transferts
 
-Les données peuvent être traitées par les prestataires nécessaires aux fonctionnalités décrites : GitHub (hébergement statique), Cloudflare (DNS, sécurité, authentification, Worker et base D1), Google (fournisseur d'identité et polices), PayPal (paiement), Resend (e-mails de confirmation), ainsi que Zoho pour les échanges par e-mail. Ces prestataires peuvent traiter certaines données depuis des pays autres que la Polynésie française. Leurs politiques et mécanismes applicables sont consultables sur leurs sites respectifs.
+Les données peuvent être traitées par les prestataires nécessaires aux fonctionnalités décrites : GitHub (hébergement statique), Cloudflare (DNS, sécurité, authentification, Worker et base D1), Google (fournisseur d'identité et polices), PayPal (paiement), Resend (e-mails de confirmation), Lulu ou Printful (production et livraison, lorsque sollicités), ainsi que Zoho pour les échanges par e-mail. Ces prestataires peuvent traiter certaines données depuis des pays autres que la Polynésie française. Leurs politiques et mécanismes applicables sont consultables sur leurs sites respectifs.
 
 - [Confidentialité de Cloudflare](https://www.cloudflare.com/privacypolicy/)
 - [Déclaration de confidentialité de GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 - [Confidentialité de Google](https://policies.google.com/privacy)
 - [Confidentialité de PayPal](https://www.paypal.com/privacy)
+- [Confidentialité de Lulu](https://www.lulu.com/about/privacy-policy)
+- [Confidentialité de Printful](https://www.printful.com/policies/privacy)
 - [Confidentialité de Zoho](https://www.zoho.com/privacy.html)
 
 ## Utilisation de l'intelligence artificielle (IA)

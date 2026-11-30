@@ -69,3 +69,14 @@ export function isPublishedRecently(date, now = Date.now()) {
     const published = date instanceof Date ? date.getTime() : new Date(date).getTime();
     return Number.isFinite(published) && now >= published && now - published < 24 * 60 * 60 * 1000;
 }
+
+export function isShopLink(value) {
+    try {
+        const url = new URL(value, window.location.href);
+        return ["https:", "http:"].includes(url.protocol)
+            && ["melide.music", "www.melide.music", window.location.hostname].includes(url.hostname)
+            && url.pathname === "/" && url.searchParams.has("merch");
+    } catch {
+        return false;
+    }
+}

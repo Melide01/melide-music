@@ -1,5 +1,5 @@
 import { Metadata } from "/js/Metadata.js";
-import { getRemainingTime } from "/js/Utils.js";
+import { getRemainingTime, isShopLink } from "/js/Utils.js";
 import { parseLyrics } from "/js/Lyrics.js";
 import { Modal } from "/js/Modal.js";
 
@@ -293,15 +293,18 @@ export class Track {
         const actions = document.createElement("div");
         actions.className = "ver call_action align";
         this.links.forEach(link => {
+            const shop = isShopLink(link.url);
             const service = this.linkService(link.url);
             const anchor = document.createElement("a");
             anchor.href = link.url;
-            anchor.target = "_blank";
-            anchor.rel = "noreferrer";
+            if (!shop) {
+                anchor.target = "_blank";
+                anchor.rel = "noreferrer";
+            }
             const icon = document.createElement("i");
-            icon.className = service.icon;
+            icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon;
             const label = document.createElement("p");
-            label.textContent = service.label || link.label || this.linkLabel(link.url) || "Lien";
+            label.textContent = shop ? "Acheter" : service.label || link.label || this.linkLabel(link.url) || "Lien";
             anchor.append(icon, label);
             actions.appendChild(anchor);
         });

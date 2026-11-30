@@ -1,4 +1,4 @@
-import { getRemainingTime } from "/js/Utils.js";
+import { getRemainingTime, isShopLink } from "/js/Utils.js";
 
 export class Book {
     constructor(project = {}) {
@@ -89,7 +89,7 @@ export class Book {
 
     createLinkDisplay() {
         const actions = document.createElement("div"); actions.className = "ver call_action align";
-        this.links.forEach(link => { const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; anchor.target = "_blank"; anchor.rel = "noreferrer"; const icon = document.createElement("i"); icon.className = service.icon; const label = document.createElement("p"); label.textContent = link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); });
+        this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); });
         return actions;
     }
 

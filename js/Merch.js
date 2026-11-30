@@ -173,6 +173,11 @@ export class Merch {
         });
         showVisual(0);
         intro.append(title, visual);
+        if (this.data.description) {
+            const description = document.createElement("p");
+            description.textContent = this.data.description;
+            intro.appendChild(description);
+        }
 
         // Collection label + description (clothes only), above the size radios.
         const collection = this.data.collection;

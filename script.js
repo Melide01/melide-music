@@ -162,11 +162,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
             const variantId = Number(event.detail?.variantId);
-            const product = merchContainer?.datas.find(item =>
+            const product = merchAllDatas.find(item =>
                 item.variants?.some(variant => Number(variant.id) === variantId)
             );
             if (product?.metadata?.allow_multiple !== true) {
-                const sameProduct = cart.items.find(item => merchContainer?.datas.some(candidate =>
+                const sameProduct = cart.items.find(item => merchAllDatas.some(candidate =>
                     candidate.id === product?.id &&
                     candidate.variants?.some(variant => Number(variant.id) === item.variantId)
                 ));
@@ -1038,7 +1038,7 @@ async function showMerch(addHistory = true) {
     if (addHistory) {
         window.history.pushState({ view: "merch" }, "", navigationUrl("merch"));
     }
-    setDocumentTitle("Merch");
+    setDocumentTitle("Shop");
     activeRenderer?.unload?.();
     activeRenderer = null;
     projectContainer?.renderers.forEach(renderer => renderer.unload?.());
@@ -1085,25 +1085,23 @@ function isPublishedMerch(item) {
 }
 
 function getMerchType(item) {
+    if (item?.metadata?.digital_product === true) return "digital";
     const explicit = item?.metadata?.product_type;
-    if (explicit === "clothe" || explicit === "digital") return explicit;
-    return item?.metadata?.digital_product === true ? "digital" : "clothe";
+    if (["clothe", "digital", "physical"].includes(explicit)) return explicit;
+    return "clothe";
 }
 
-function isDigitalMerch(item) {
-    return getMerchType(item) === "digital";
+function isClothingMerch(item) {
+    return getMerchType(item) === "clothe";
 }
 
-// Current merch section: "clothes" | "digital" (clothes selected by default)
+// Clothes selected by default; the other section includes digital and physical products.
 let merchSection = "clothes";
 let merchAllDatas = [];
 
 function applyMerchSection() {
     if (!merchContainer) return;
-    const all = merchAllDatas.length ? merchAllDatas : merchContainer.datas;
-    let filtered = all;
-    if (merchSection === "clothes") filtered = all.filter(item => !isDigitalMerch(item));
-    else if (merchSection === "digital") filtered = all.filter(item => isDigitalMerch(item));
+    const filtered = merchAllDatas.filter(item => merchSection === "clothes" ? isClothingMerch(item) : !isClothingMerch(item));
     merchContainer.setDatas(filtered);
 }
 
@@ -1124,6 +1122,9 @@ function addMerchSectionControls() {
         iconEl.className = icon;
         iconEl.setAttribute("aria-hidden", "true");
         button.appendChild(iconEl);
+        const text = document.createElement("span");
+        text.textContent = label;
+        button.appendChild(text);
         button.addEventListener("click", () => {
             merchSection = section;
             controls.querySelectorAll(".merch_section_button").forEach(item => {
@@ -1140,7 +1141,7 @@ function addMerchSectionControls() {
     };
     controls.append(
         makeButton("clothes", "fa-solid fa-shirt", "Vêtements"),
-        makeButton("digital", "fa-solid fa-file-arrow-down", "Produits numériques")
+        makeButton("other", "fa-solid fa-box-open", "Autres produits")
     );
     projectContainerElement.insertBefore(controls, projectContainerElement.querySelector("#search_controls"));
 }
@@ -1167,9 +1168,7 @@ function addMerchFeaturedSkeleton() {
 }
 
 function addMerchFeaturedCarousel() {
-    let products = merchContainer.datas.filter(isPublishedMerch);
-    if (merchSection === "clothes") products = products.filter(item => !isDigitalMerch(item));
-    else if (merchSection === "digital") products = products.filter(item => isDigitalMerch(item));
+    const products = merchContainer.datas.filter(isPublishedMerch);
     if (!products.length) return;
 
     const byNewest = [...products].sort((first, second) => {
@@ -1208,7 +1207,7 @@ function addMerchFeaturedCarousel() {
 
     const carousel = document.createElement("section");
     carousel.className = "merch_featured";
-    carousel.setAttribute("aria-label", "Sélection merch");
+    carousel.setAttribute("aria-label", "Sélection de la boutique");
     const viewport = document.createElement("div");
     viewport.className = "merch_featured_viewport";
     const track = document.createElement("div");
@@ -1329,7 +1328,7 @@ async function showCartPage(addHistory = true, message = "") {
         projectContainerElement.classList.add("closed");
         await loadingMerch;
         if (requestId !== viewRequestId) return;
-        cart.render(cartPage, merchContainer.datas, {
+        cart.render(cartPage, merchAllDatas, {
             message,
             onSubmit: (items, shipping, code) => createCheckout(items, shipping, code),
             onOrders: showMyOrdersPage
@@ -1800,13 +1799,14 @@ async function showUrlProject() {
 
 function findMerchFromUrl() {
     const id = new URLSearchParams(window.location.search).get("merch");
-    return merchContainer?.datas.find(item => String(item.id) === String(id)) || null;
+    return merchAllDatas.find(item => String(item.id) === String(id)) || null;
 }
 
 function showUrlMerch() {
     if (!hasMerchRoute()) return;
     const merch = findMerchFromUrl();
     if (!merch) return;
+    merchSection = isClothingMerch(merch) ? "clothes" : "other";
     showProject(merchContainer.createRenderer(merch), false, true);
 }
 
@@ -1846,6 +1846,10 @@ document.addEventListener("project:open-content", event => {
 });
 
 document.addEventListener("project:back", event => {
+    if (activeRenderer?.type === "merch") {
+        showMerch();
+        return;
+    }
     if (new URLSearchParams(window.location.search).get("from") === "author") {
         showAuthorPanel();
         return;

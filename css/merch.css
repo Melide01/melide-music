@@ -367,15 +367,17 @@
     margin-bottom: calc(var(--space) * var(--margin) * 4) !important;
 }
 .merch_section_button {
-    display: grid;
-    place-items: center;
-    width: 3rem;
-    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5em;
+    min-height: 3rem;
+    padding: .5em 1em;
     border-radius: calc(var(--space) * var(--border-radius) * 100);
     background: transparent;
     color: var(--fg-1);
     border: 2px solid var(--bg-4);
-    font-size: 1.2rem;
+    font-size: 1rem;
     cursor: pointer;
     opacity: .45;
     transition: background 160ms ease, color 160ms ease, border-color 160ms ease, opacity 160ms ease, flex 200ms;
