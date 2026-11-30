@@ -1,3 +1,5 @@
+import { loadPrivatePortrait } from "../image.js";
+
 const API_URL = "https://api.melide.music";
 const root = document.getElementById("cv-editor-root");
 const params = new URLSearchParams(window.location.search);
@@ -28,19 +30,13 @@ function setStatus(status, message, isError = false) {
 }
 
 async function request(path, options = {}) {
-    let response;
-    try {
-        response = await fetch(`${API_URL}${path}`, {
-            credentials: "include",
-            cache: "no-store",
-            redirect: "manual",
-            ...options
-        });
-    } catch (error) {
-        showLoginPanel();
-        throw error;
-    }
-    if (response.type === "opaqueredirect" || response.status === 0) {
+    const response = await fetch(`${API_URL}${path}`, {
+        credentials: "include",
+        cache: "no-store",
+        redirect: "manual",
+        ...options
+    });
+    if (response.type === "opaqueredirect" || response.status === 0 || response.status === 401) {
         showLoginPanel();
         throw new Error("Connexion requise.");
     }
@@ -226,13 +222,18 @@ function renderEditor(author, cv) {
     const photoRow = element("div", "cv_photo_row");
     const photoPreview = element("img", "cv_photo_preview");
     photoPreview.alt = "Aperçu de la photo du CV";
-    photoPreview.src = cv.profileImage || "/assets/placeholder.webp";
+    if (!cv.hasCustomImage) photoPreview.src = cv.profileImage || "/assets/placeholder.webp";
     const photoControls = element("div", "cv_photo_controls");
     const photoInput = element("input");
     photoInput.type = "file";
     photoInput.accept = "image/jpeg,image/png,image/webp";
     const photoStatus = element("p", "cv_editor_notice");
     photoStatus.setAttribute("role", "status");
+    const refreshPortrait = () => loadPrivatePortrait(photoPreview, API_URL, author.id).catch(error => {
+        console.error("Could not load the private CV portrait.", error);
+        photoStatus.textContent = error.message;
+    });
+    if (cv.hasCustomImage) refreshPortrait();
     photoInput.addEventListener("change", async () => {
         const file = photoInput.files?.[0];
         if (!file) return;
@@ -252,8 +253,8 @@ function renderEditor(author, cv) {
             cv.profileImage = result.profileImage;
             cv.hasCustomImage = true;
             cv.updatedAt = result.updatedAt;
-            photoPreview.src = `${result.profileImage}?updated=${Date.now()}`;
             photoStatus.textContent = "Photo enregistrée.";
+            await refreshPortrait();
             footer.textContent = `Dernière mise à jour : ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" }).format(new Date(result.updatedAt))}`;
         } catch (error) {
             photoStatus.textContent = error.message;
@@ -360,6 +361,7 @@ function renderEditor(author, cv) {
             setStatus(status, updated.status === "published" ? "Votre CV est publié." : "Brouillon enregistré.");
             const newPublishLabel = actions.querySelector(".cv_action_publish");
             if (newPublishLabel) newPublishLabel.textContent = updated.status === "published" ? "Enregistrer et publier" : "Publier mon CV";
+            saveDraft.textContent = updated.status === "published" ? "Repasser en brouillon" : "Enregistrer le brouillon";
         } catch (error) {
             setStatus(status, error.message, true);
         } finally {
@@ -390,7 +392,7 @@ async function initialize() {
         try {
             authors = await request("/user/authors");
         } catch (error) {
-            if (error?.message === "Failed to fetch" || error?.message === "Connexion requise.") return;
+            if (error?.message === "Connexion requise.") return;
             throw error;
         }
         if (!Array.isArray(authors) || authors.length === 0) {
@@ -404,6 +406,7 @@ async function initialize() {
         window.history.replaceState({}, "", nextUrl);
         await loadAuthorCv(selected);
     } catch (error) {
+        if (error?.message === "Connexion requise.") return;
         console.error("Could not load the CV editor.", error);
         showPanel("Impossible de charger l’éditeur", error.message || "Veuillez réessayer.");
     }

@@ -117,10 +117,17 @@
 .project_workspace_file a i { font-size: 1.25em; }
 .project_workspace_messages .message {
     color: var(--fg-1);
-    padding: var(--padding) 0;
+    background-color: var(--bg-2);
+    padding: var(--padding);
+    width: 70%;
+    min-width: 12em;
+    border-radius: calc(var(--border-radius)*var(--space)/2);
 }
 .project_workspace_messages .message.self {
+    color: var(--bg-1);
+    background-color: var(--fg-3);
     align-items: flex-end;
+    align-self: flex-end;
 }
 .project_workspace_entry p,
 .project_workspace_messages .message p {
@@ -134,7 +141,7 @@
 .project_workspace_status:empty { display: none; }
 .project_workspace_status { margin: 0; }
 .project_workspace_delete { display: inline-flex; align-items: center; gap: .45em; }
-.project_workspace_change { display: block; font-size: .85em; opacity: .75; white-space: pre-wrap; }
+.project_workspace_change { display: block; font-size: .85em; opacity: .75; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; width: 50vw; }
 .project_workspace_messages .message_header { display: flex; align-items: center; gap: .5em; }
 
 .author_space > h2 {

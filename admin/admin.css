@@ -320,3 +320,196 @@ header.admin #api_token { width: min(20em, 42vw); }
     .admin_link_row .admin_row_actions,
     .admin_custom_row .admin_row_actions { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* Admin controls and panels */
+header.admin,
+header.admin.open {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    animation: none;
+}
+header.admin::after,
+header.admin.open::after {
+    content: "Admin";
+    position: static;
+    order: 1;
+    width: auto;
+    padding: .3rem .55rem;
+    border: 1px solid var(--fg-2);
+    border-radius: .4rem;
+    background: var(--bg-2);
+    color: var(--fg-1);
+    font-size: .7rem;
+    animation: none;
+}
+header.admin .logo { order: 0; flex: 0 0 auto; min-width: 0; font-size: .75rem; }
+header.admin .logo h1 { font-size: 1.2rem; white-space: nowrap; }
+header.admin .nav { order: 2; flex: 0 0 auto; margin: 0; }
+header.admin .nav > a { min-width: 2.75rem; min-height: 2.75rem; }
+header.admin,
+.admin_workspace,
+.admin_workspace > *,
+.admin_workbench > * { min-width: 0; max-width: 100%; }
+.admin_workspace { gap: 1rem; }
+.admin_connection { justify-content: flex-end; }
+.admin_resources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    padding: .5rem;
+    border: 1px solid var(--bg-4);
+    border-radius: .8rem;
+    background: var(--bg-2);
+}
+.admin_resources button {
+    min-height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: .55rem;
+    padding: .55rem .85rem;
+    font-weight: 600;
+}
+.admin_resources button[aria-selected="true"] {
+    border-color: var(--fg-2);
+    background: var(--bg-4);
+    color: var(--fg-1);
+}
+.admin_workbench { gap: 1rem; }
+.admin_list_panel,
+.admin_editor_panel,
+.admin_users,
+.admin_files {
+    border: 1px solid var(--bg-4);
+    border-radius: .8rem;
+    background: var(--bg-2);
+    padding: 1rem;
+}
+.admin_list_panel { border-right: 1px solid var(--bg-4); }
+.admin_list_header,
+.admin_editor_header,
+.admin_album_header { flex-wrap: wrap; }
+.admin_list_header h2,
+.admin_editor_header h2 { font-size: 1.05rem; font-weight: 700; }
+.admin_workspace :is(button, input, select, textarea):focus-visible,
+.admin_project_card:focus-visible {
+    outline: 3px solid var(--fg-3);
+    outline-offset: 2px;
+}
+.admin_workspace button { min-height: 2.75rem; }
+.admin_form_section {
+    padding: 1rem;
+    border: 1px solid var(--bg-4);
+    border-radius: .7rem;
+    background: var(--bg-1);
+}
+.admin_form_grid { gap: 1rem; }
+.admin_field > label,
+.admin_form_section > label,
+.admin_search_label { font-weight: 600; line-height: 1.35; }
+.admin_field input:not([type="checkbox"]),
+.admin_field select,
+.admin_field textarea {
+    all: revert;
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .6rem .7rem;
+    border: 1px solid var(--fg-2);
+    border-radius: .45rem;
+    background: var(--bg-2);
+    color: var(--fg-1);
+    font: inherit;
+}
+.admin_field textarea { min-height: 7rem; resize: vertical; }
+.admin_field input[readonly] { opacity: .7; }
+.admin_color_controls { display: flex; min-width: 0; align-items: stretch; gap: .5rem; }
+.admin_color_controls input:not([type="checkbox"])[type="color"] {
+    flex: 0 0 3.25rem;
+    width: 3.25rem;
+    padding: .25rem;
+    cursor: pointer;
+}
+.admin_record_list { min-width: 0; }
+.admin_record_list > .track:not(.admin_project_card) > .track_thumbnail {
+    flex: 0 0 4.5rem;
+    width: 4.5rem;
+    height: 4.5rem;
+    min-width: 4.5rem;
+}
+.admin_record_list > .admin_project_card,
+.admin_record_list > .track:not(.admin_project_card) {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: 5.5rem;
+    padding: .5rem;
+    gap: .75rem !important;
+    align-items: center;
+    border-radius: .6rem;
+    background: var(--bg-1);
+}
+.admin_record_list > .admin_project_card > :is(.track_thumbnail, img),
+.admin_record_list > .admin_project_card > img.game_icon {
+    flex: 0 0 4.5rem;
+    width: 4.5rem;
+    height: 4.5rem;
+    min-width: 4.5rem;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background-position: center;
+    background-size: cover;
+    border-radius: .4rem;
+}
+.admin_record_list > .admin_project_card > img { object-fit: contain; }
+.admin_record_list > .admin_project_card > .ver,
+.admin_record_list > .track:not(.admin_project_card) > .ver {
+    flex: 1 1 auto;
+    padding-left: 0 !important;
+}
+.admin_record_list > .admin_project_card h2 { white-space: normal; text-wrap: wrap; overflow-wrap: anywhere; }
+.admin_files { display: flex; flex-direction: column; gap: 1rem; }
+.admin_files h2 { margin: 0; }
+.admin_files_search { display: grid; grid-template-columns: auto minmax(7rem, .5fr) auto minmax(0, 1fr) auto; gap: .6rem; align-items: center; }
+.admin_files_list { display: flex; flex-direction: column; gap: .5rem; list-style: none; }
+.admin_file_row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid var(--bg-4);
+    border-radius: .6rem;
+    background: var(--bg-1);
+}
+.admin_file_row > div { display: flex; flex: 1 1 12rem; min-width: 0; flex-direction: column; gap: .25rem; }
+.admin_file_row strong { overflow-wrap: anywhere; }
+.admin_file_row span { font-size: .85rem; color: var(--fg-2); }
+.admin_file_row .admin_folder_button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.admin_files > button { align-self: flex-start; }
+.admin_workspace :is(input, select, textarea):focus-visible {
+    outline: 3px solid var(--fg-3);
+    outline-offset: 2px;
+}
+
+@media (max-width: 707px) {
+    header.admin { flex-wrap: nowrap; }
+    .admin_list_panel,
+    .admin_editor_panel,
+    .admin_users,
+    .admin_files { padding: .75rem; }
+    .admin_record_list { max-height: 20rem; }
+    .admin_author_option { grid-template-columns: auto minmax(0, 1fr); }
+    .admin_author_option select,
+    .admin_author_option .admin_author_collaborator_type { grid-column: 2; }
+    .admin_lyrics_toolbar { flex-wrap: wrap; }
+    .admin_lyrics_line { grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr); }
+    .admin_lyrics_line .admin_lyrics_controls { grid-column: 2; flex-wrap: wrap; }
+    .admin_lyrics_line .admin_lyrics_explanation { grid-column: 1 / -1; }
+    .admin_files_search { grid-template-columns: minmax(0, 1fr); }
+    .admin_files_search button { width: 100%; }
+}

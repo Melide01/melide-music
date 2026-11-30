@@ -1,8 +1,11 @@
+import { loadPrivatePortrait } from "./image.js";
+
 const API_URL = "https://api.melide.music";
 const root = document.getElementById("cv-root");
 const params = new URLSearchParams(window.location.search);
 const authorParam = params.get("author");
 const isPrivatePreview = params.get("preview") === "draft";
+if (isPrivatePreview) document.querySelector('meta[name="robots"]')?.setAttribute("content", "noindex, nofollow");
 const printButton = document.getElementById("cv-print-button");
 const editorLink = document.getElementById("cv-editor-link");
 
@@ -56,15 +59,14 @@ function renderCv(cv, isDraftPreview = false) {
     const identity = makeElement("div");
     identity.append(
         makeElement("p", "cv_kicker", "Curriculum vitae"),
-        makeElement("h1", "cv_name", cv.legalName)
+        makeElement("h1", "cv_name", cv.legalName || "Nom à renseigner")
     );
     if (cv.role) identity.append(makeElement("p", "cv_role", cv.role));
     hero.append(identity);
     if (cv.profileImage) {
         const portraitFrame = makeElement("div", "cv_portrait");
         const portrait = makeElement("img");
-        portrait.src = cv.profileImage;
-        portrait.alt = `Portrait de ${cv.legalName}`;
+        portrait.alt = cv.legalName ? `Portrait de ${cv.legalName}` : "Portrait du CV";
         portrait.loading = "lazy";
         portraitFrame.append(portrait);
         hero.append(portraitFrame);
@@ -93,6 +95,15 @@ function renderCv(cv, isDraftPreview = false) {
             portraitObserver.disconnect();
             portraitFrame.remove();
         }, { once: true });
+        if (isPrivatePreview && cv.hasCustomImage) {
+            loadPrivatePortrait(portrait, API_URL, authorParam).catch(error => {
+                console.error("Could not load the private CV portrait.", error);
+                portraitObserver.disconnect();
+                portraitFrame.replaceChildren(makeElement("p", "", error.message));
+            });
+        } else {
+            portrait.src = cv.profileImage;
+        }
         syncPortraitSize();
     }
     paper.append(hero);
@@ -201,13 +212,12 @@ async function loadCv() {
             return;
         }
         if (!response.ok) throw new Error(cv.error || "Impossible de charger ce CV.");
-        if (!cv.legalName || !Array.isArray(cv.skills) || !Array.isArray(cv.experiences) || !Array.isArray(cv.traits)) {
+        if (typeof cv.legalName !== "string" || (!isPrivatePreview && !cv.legalName) || !Array.isArray(cv.skills) || !Array.isArray(cv.experiences) || !Array.isArray(cv.traits)) {
             throw new Error("Les informations de ce CV sont incomplètes.");
         }
         if (isPrivatePreview) {
-            document.querySelector('meta[name="robots"]')?.setAttribute("content", "noindex, nofollow");
             if (cv.status === "draft") {
-                document.title = `Brouillon privé - ${cv.legalName} | Melide`;
+                document.title = `Brouillon privé - ${cv.legalName || "CV"} | Melide`;
                 renderCv(cv, true);
                 return;
             }
