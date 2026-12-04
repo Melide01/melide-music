@@ -53,7 +53,7 @@ export class Cart {
         const id = Number(variantId);
         const amount = Number(quantity);
         if (!Number.isInteger(id) || id < 1 || !Number.isInteger(amount) || amount < 1 || amount > 100) {
-            throw new Error("Invalid cart item.");
+            throw new Error("Article du panier invalide.");
         }
         const existing = this.items.find(item => item.variantId === id);
         if (existing) existing.quantity = Math.min(100, existing.quantity + amount);
@@ -252,7 +252,7 @@ export class Cart {
         formTitle.textContent = "Adresse de livraison";
         form.appendChild(formTitle);
         const loginHint = document.createElement("p");
-        loginHint.textContent = "Connectez-vous avec Google via le bouton Connect avant de finaliser la commande.";
+        loginHint.textContent = "Connectez-vous avec Google avant de finaliser la commande.";
         form.appendChild(loginHint);
         const fields = [
             ["first_name", "Prénom", "text", true],
@@ -357,11 +357,11 @@ export async function createCheckout(items, shipping = undefined, code = undefin
         throw new Error("Impossible de joindre l’API de commande. Vérifiez votre connexion, puis réessayez. Consultez la console du navigateur si le problème persiste.");
     }
     if (response.type === "opaqueredirect" || response.status === 0) {
-        throw new Error("Votre session Cloudflare Access est absente ou expirée. Cliquez sur Connect, revenez au panier, puis réessayez.");
+        throw new Error("Votre session Cloudflare Access est absente ou expirée. Connectez-vous, revenez au panier, puis réessayez.");
     }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-        if (response.status === 401) throw new Error("Connectez-vous avant de commander avec le bouton Connect.");
+        if (response.status === 401) throw new Error("Connectez-vous avant de commander.");
         throw new Error(result.error || "La création de la commande a échoué.");
     }
     if (result.free && result.order_id) {

@@ -631,6 +631,8 @@
     flex: 1;
     font-size: 100% !important;
 }
+#merchSectionControls>button>span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#merchSectionControls>button:not(.selected)>span { display: none; }
 
 .global_notification.is_fatal {
     background: #b3261e;

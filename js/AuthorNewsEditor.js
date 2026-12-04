@@ -84,7 +84,7 @@ function imageInput(labelText, disabled, onUpload) {
     return label;
 }
 
-export async function createAuthorNewsEditor(author, { articleId = null, editorOnly = false, showHeading = true } = {}) {
+export async function createAuthorNewsEditor(author, { initialArticle = null, editorOnly = false, showHeading = true } = {}) {
     const section = document.createElement("section");
     section.className = "author_news_editor ver";
     const heading = document.createElement("h3");
@@ -473,12 +473,11 @@ export async function createAuthorNewsEditor(author, { articleId = null, editorO
         }
     });
     try {
-        articles = await request(`/user/authors/${encodeURIComponent(author.id)}/news`);
         if (editorOnly) {
-            const article = articles.find(item => String(item.id) === String(articleId));
-            if (!article) throw new Error("Article introuvable ou accès refusé.");
-            renderForm(article);
+            if (!initialArticle) throw new Error("Article introuvable ou accès refusé.");
+            renderForm(initialArticle);
         } else {
+            articles = await request(`/user/authors/${encodeURIComponent(author.id)}/news`);
             renderList();
         }
     } catch (error) {

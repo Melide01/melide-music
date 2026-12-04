@@ -114,6 +114,8 @@ export function createProjectWorkspace(endpoint) {
     let fileOrder = "desc";
     let messageSignal = null;
     let messageTimer = null;
+    let messageForm = null;
+    let messageList = null;
     const request = async (path, method, payload) => {
         const response = await fetch(`${endpoint}${path}`, {
             method,
@@ -403,9 +405,16 @@ export function createProjectWorkspace(endpoint) {
             item.className = `message${Number(message.authorId) === Number(activeAuthorId) ? " self" : ""}`;
             const header = document.createElement("div");
             header.className = "message_header";
+            const time = document.createElement("span");
+            time.className = "message_time";
+            const date = new Date(message.createdAt);
+            if (!Number.isNaN(date.getTime())) {
+                time.textContent = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                time.title = localDate(message.createdAt);
+            }
             const author = document.createElement("span");
-            author.textContent = `${message.authorName} · ${localDate(message.createdAt)}`;
-            header.appendChild(author);
+            author.textContent = message.authorName;
+            header.append(time, author);
             if (canModerate) {
                 const remove = button("Supprimer", "project_workspace_delete", "fa-solid fa-trash");
                 remove.addEventListener("click", () => {
@@ -422,28 +431,35 @@ export function createProjectWorkspace(endpoint) {
             list.appendChild(item);
         });
 
-        const form = document.createElement("form");
-        form.className = "project_workspace_form ver";
-        const input = addField(form, "Message", "textarea", "Écrire un message", 130);
-        const submit = button("Envoyer");
-        submit.type = "submit";
-        form.appendChild(submit);
-        form.addEventListener("submit", event => {
-            event.preventDefault();
-            const content = input.value;
-            input.value = "";
-            void save("/messages", "POST", { authorId: activeAuthorId, content }, current => ({
-                ...current,
-                messages: [...current.messages, {
-                    id: `pending-${Date.now()}`,
-                    authorId: activeAuthorId,
-                    authorName: data.authors.find(author => author.id === activeAuthorId)?.name || "",
-                    content,
-                    createdAt: new Date().toISOString()
-                }]
-            }));
-        });
-        panel.replaceChildren(list, form);
+        if (!messageForm) {
+            messageForm = document.createElement("form");
+            messageForm.className = "project_workspace_form ver";
+            const input = addField(messageForm, "Message", "textarea", "Écrire un message", 130);
+            const submit = button("Envoyer");
+            submit.type = "submit";
+            messageForm.appendChild(submit);
+            messageForm.addEventListener("submit", event => {
+                event.preventDefault();
+                const content = input.value;
+                input.value = "";
+                void save("/messages", "POST", { authorId: activeAuthorId, content }, current => ({
+                    ...current,
+                    messages: [...current.messages, {
+                        id: `pending-${Date.now()}`,
+                        authorId: activeAuthorId,
+                        authorName: data.authors.find(author => author.id === activeAuthorId)?.name || "",
+                        content,
+                        createdAt: new Date().toISOString()
+                    }]
+                }));
+            });
+        }
+        if (messageList?.parentNode === panel && messageForm.parentNode === panel) {
+            messageList.replaceWith(list);
+        } else {
+            panel.replaceChildren(list, messageForm);
+        }
+        messageList = list;
     }
 
     const renderers = [renderEntries, renderFiles, renderMessages];

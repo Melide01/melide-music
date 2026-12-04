@@ -1,4 +1,4 @@
-import { getRemainingTime, isShopLink } from "/js/Utils.js";
+import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 
 export class Book {
     constructor(project = {}) {
@@ -72,7 +72,7 @@ export class Book {
             const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now();
             const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0;
             progress.style.setProperty("--progress", `${Math.max(0, Math.min(100, elapsed / total * 100))}%`);
-            remaining.textContent = `${time.value} ${time.unit}${time.value > 1 ? "s" : ""}`;
+            remaining.textContent = formatRemainingTime(time);
             this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000));
         };
         update();

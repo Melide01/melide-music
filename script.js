@@ -8,6 +8,7 @@ import { createAuthorNewsEditor } from '/js/AuthorNewsEditor.js';
 import { NewsContainer, renderNewsArticle } from '/js/News.js';
 import { initializeCustomIcons } from '/js/Icons.js';
 import { Modal } from '/js/Modal.js';
+import { orderStatusLabel } from '/js/Utils.js';
 
 const API_URL = "https://api.melide.music";
 
@@ -981,7 +982,7 @@ async function showArticleEditor(articleId, addHistory = true) {
         back.addEventListener("click", () => showAuthorPanel());
         const heading = document.createElement("h1");
         heading.textContent = "ÉDITION DE L’ARTICLE";
-        const editor = await createAuthorNewsEditor(author, { articleId, editorOnly: true, showHeading: false });
+        const editor = await createAuthorNewsEditor(author, { initialArticle: article, editorOnly: true, showHeading: false });
         if (requestId !== viewRequestId) return;
         editorPage.append(back, heading, editor);
         projectContainerElement.replaceChildren(editorPage);
@@ -1038,7 +1039,7 @@ async function showMerch(addHistory = true) {
     if (addHistory) {
         window.history.pushState({ view: "merch" }, "", navigationUrl("merch"));
     }
-    setDocumentTitle("Shop");
+    setDocumentTitle("Boutique");
     activeRenderer?.unload?.();
     activeRenderer = null;
     projectContainer?.renderers.forEach(renderer => renderer.unload?.());
@@ -1385,7 +1386,7 @@ async function showMyOrdersPage(addHistory = true, merchId = null) {
             content.textContent = "Connectez-vous pour consulter vos commandes.";
             const connect = document.createElement("button");
             connect.type = "button";
-            connect.textContent = "Connect";
+            connect.textContent = "Se connecter";
             connect.addEventListener("click", () => {
                 const returnUrl = new URL(window.location.href);
                 window.location.assign(`${API_URL}/user/whoami?redirect_url=${encodeURIComponent(returnUrl.href)}`);
@@ -1440,7 +1441,7 @@ async function showMyOrdersPage(addHistory = true, merchId = null) {
             const details = document.createElement("span");
             const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(order.created_at));
             const total = new Intl.NumberFormat("fr-FR", { style: "currency", currency: order.currency }).format(Number(order.total));
-            details.textContent = `${date} · ${total} · ${order.payment_status} (${order.status})`;
+            details.textContent = `${date} · ${total} · ${orderStatusLabel(order.payment_status)} (${orderStatusLabel(order.status)})`;
             summary.append(label, details);
             const view = document.createElement("button");
             view.type = "button";
@@ -1495,7 +1496,7 @@ async function showOrderStatus(orderId, { addHistory = true, fromOrders = false 
             if (requestId !== viewRequestId) return;
             statusMessage.textContent = order.payment_status === "free"
                 ? `Commande ${order.id} : confirmation gratuite envoyée.`
-                : `Commande ${order.id} : ${order.payment_status} (${order.status}).`;
+                : `Commande ${order.id} : ${orderStatusLabel(order.payment_status)} (${orderStatusLabel(order.status)}).`;
             if (order.payment_status === "paid" || order.payment_status === "free") {
                 cart.clear();
                 if (!orderSuccessNotified) {

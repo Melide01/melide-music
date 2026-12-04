@@ -143,6 +143,7 @@
 .project_workspace_delete { display: inline-flex; align-items: center; gap: .45em; }
 .project_workspace_change { display: block; font-size: .85em; opacity: .75; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; width: 50vw; }
 .project_workspace_messages .message_header { display: flex; align-items: center; gap: .5em; }
+.project_workspace_messages .message_time { font-size: .85em; opacity: .75; }
 
 .author_space > h2 {
     margin: 0;

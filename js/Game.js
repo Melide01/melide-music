@@ -1,6 +1,6 @@
 import { Hero } from "/js/Hero.js";
 import { SuperPage } from "/js/SuperPage.js";
-import { getRemainingTime, isShopLink } from "/js/Utils.js";
+import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 
 export class VideoGame {
     constructor(project = {}) {
@@ -91,7 +91,7 @@ export class VideoGame {
         const row = document.createElement("div"); row.className = "hor align fill";
         const progress = document.createElement("div"); progress.className = "progress"; const remaining = document.createElement("span"); remaining.className = "except"; row.append(progress, remaining);
         const creationAt = new Date(this.creation_date).getTime();
-        const update = () => { const time = getRemainingTime(this.released_date); if (!time) { row.remove(); this.releaseTimer = null; return; } const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now(); const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0; progress.style.setProperty("--progress", `${Math.max(0, Math.min(100, elapsed / total * 100))}%`); remaining.textContent = `${time.value} ${time.unit}${time.value > 1 ? "s" : ""}`; this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000)); };
+        const update = () => { const time = getRemainingTime(this.released_date); if (!time) { row.remove(); this.releaseTimer = null; return; } const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now(); const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0; progress.style.setProperty("--progress", `${Math.max(0, Math.min(100, elapsed / total * 100))}%`); remaining.textContent = formatRemainingTime(time); this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000)); };
         update(); return row;
     }
 

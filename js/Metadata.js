@@ -2,7 +2,7 @@
 // needed to load the structure i had set from html
 // and more feature such as congrats gif when projects got published
 
-import { getRemainingTime, isPublishedRecently } from "/js/Utils.js";
+import { getRemainingTime, formatRemainingTime, isPublishedRecently } from "/js/Utils.js";
 
 export class Metadata {
     constructor(data = {}) {
@@ -91,7 +91,7 @@ export class Metadata {
         if (!date) return;
         const remaining = getRemainingTime(date);
         element.textContent = remaining
-            ? `Publication dans ${remaining.value} ${remaining.unit}${remaining.value > 1 ? "s" : ""}`
+            ? `Publication dans ${formatRemainingTime(remaining)}`
             : `Publié le ${this.formatDate(date)}`;
     }
 

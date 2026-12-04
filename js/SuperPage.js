@@ -171,9 +171,9 @@ export class SuperPage {
         next.className = "super_page_carousel_next";
         previous.type = "button";
         next.type = "button";
-        previous.textContent = object.previous_label || "Previous";
-        next.textContent = object.next_label || "Next";
-        carousel.setAttribute("aria-label", object.label || "Carousel");
+        previous.textContent = object.previous_label || "Précédent";
+        next.textContent = object.next_label || "Suivant";
+        carousel.setAttribute("aria-label", object.label || "Carrousel");
         this.applyObjectOptions(carousel, object);
 
         slideObjects.forEach((slideObject, index) => {
@@ -203,7 +203,7 @@ export class SuperPage {
         const slides = this.parseArray(object.slides || object.images, "scroll carousel slides");
 
         carousel.className = "scroll_carousel";
-        carousel.setAttribute("aria-label", object.label || "Carousel");
+        carousel.setAttribute("aria-label", object.label || "Carrousel");
         this.applyObjectOptions(carousel, object);
 
         slides.forEach(slideObject => {

@@ -1,5 +1,5 @@
 import { Metadata } from "/js/Metadata.js";
-import { getRemainingTime, isShopLink } from "/js/Utils.js";
+import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 import { parseLyrics } from "/js/Lyrics.js";
 import { Modal } from "/js/Modal.js";
 
@@ -226,7 +226,7 @@ export class Track {
             url.search = "";
             url.searchParams.set("project", String(track.id));
             link.href = url;
-            link.textContent = track.title || track.metadata?.title || "Untitled track";
+            link.textContent = track.title || track.metadata?.title || "Morceau sans titre";
             link.addEventListener("click", event => {
                 event.preventDefault();
                 const renderer = new Track(track, { albumRenderer: this });
@@ -266,7 +266,7 @@ export class Track {
             const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0;
             const percentage = Math.max(0, Math.min(100, (elapsed / total) * 100));
             progress.style.setProperty("--progress", `${percentage}%`);
-            remaining.textContent = `${time.value} ${time.unit}${time.value > 1 ? "s" : ""}`;
+            remaining.textContent = formatRemainingTime(time);
             this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000));
         };
 
@@ -404,7 +404,7 @@ export class Track {
         metadata.appendChild(title);
         if (this.albumTrackCount) {
             const trackCount = document.createElement("p");
-            trackCount.textContent = `${this.albumTrackCount} ${this.albumTrackCount === 1 ? "track" : "tracks"}`;
+            trackCount.textContent = `${this.albumTrackCount} ${this.albumTrackCount === 1 ? "morceau" : "morceaux"}`;
             metadata.appendChild(trackCount);
         }
         metadata.appendChild(pfpDisplay);

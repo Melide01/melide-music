@@ -70,6 +70,28 @@ export function isPublishedRecently(date, now = Date.now()) {
     return Number.isFinite(published) && now >= published && now - published < 24 * 60 * 60 * 1000;
 }
 
+export function formatRemainingTime(time) {
+    const units = { day: "jour", hour: "heure", minute: "minute", second: "seconde" };
+    const unit = units[time.unit] || time.unit;
+    return `${time.value} ${unit}${time.value > 1 ? "s" : ""}`;
+}
+
+export function orderStatusLabel(status) {
+    const labels = {
+        pending: "en attente",
+        unpaid: "impayée",
+        paid: "payée",
+        free: "gratuite",
+        cancelled: "annulée",
+        processing: "en préparation",
+        shipped: "expédiée",
+        fulfilled: "traitée",
+        refunded: "remboursée",
+        failed: "échec"
+    };
+    return labels[status] || status;
+}
+
 export function isShopLink(value) {
     try {
         const url = new URL(value, window.location.href);

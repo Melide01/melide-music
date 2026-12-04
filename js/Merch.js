@@ -336,7 +336,7 @@ export class Merch {
 
     createMetadataDisplay() {
         const metadata = document.createElement("div"); metadata.className = "hor fill align merch_metadata";
-        [["is_full_cotton", "100% coton"], ["is_full_synthetic", "Synthétique"], ["is_best_seller", "Best seller"], ["is_artist_pinned", "Choix de l'artiste"], ["is_new", "Nouveau"]]
+        [["is_full_cotton", "100% coton"], ["is_full_synthetic", "Synthétique"], ["is_best_seller", "Meilleure vente"], ["is_artist_pinned", "Choix de l'artiste"], ["is_new", "Nouveau"]]
             .filter(([key]) => this.metadata[key]).forEach(([, label]) => { const tag = document.createElement("span"); tag.className = "metadata_tag"; tag.textContent = label; metadata.appendChild(tag); });
         if (this.owned && this.isDigital()) {
             const tag = document.createElement("span");
