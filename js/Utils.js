@@ -84,6 +84,7 @@ export function orderStatusLabel(status) {
         free: "gratuite",
         cancelled: "annulée",
         processing: "en préparation",
+        confirmed: "confirmée",
         shipped: "expédiée",
         fulfilled: "traitée",
         refunded: "remboursée",

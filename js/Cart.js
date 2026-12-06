@@ -126,7 +126,7 @@ export class Cart {
         const list = document.createElement("div");
         list.className = "ver cart_items";
         const total = resolvedItems.reduce((sum, item) => sum + Number(item.variant.price ?? item.product.price) * item.quantity, 0);
-        const requiresShipping = total > 0 && resolvedItems.some(item => item.product.metadata?.digital_product !== true);
+        const requiresShipping = resolvedItems.some(item => ({ ...item.product.metadata, ...item.variant.metadata }).digital_product !== true);
         const currency = resolvedItems[0]?.product.currency || "EUR";
         resolvedItems.forEach(item => {
             const row = document.createElement("article");

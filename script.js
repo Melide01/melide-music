@@ -1494,14 +1494,12 @@ async function showOrderStatus(orderId, { addHistory = true, fromOrders = false 
         try {
             const order = await getOrderStatus(orderId);
             if (requestId !== viewRequestId) return;
-            statusMessage.textContent = order.payment_status === "free"
-                ? `Commande ${order.id} : confirmation gratuite envoyée.`
-                : `Commande ${order.id} : ${orderStatusLabel(order.payment_status)} (${orderStatusLabel(order.status)}).`;
+            statusMessage.textContent = `Commande ${order.id} : ${orderStatusLabel(order.payment_status)} (${orderStatusLabel(order.status)}).`;
             if (order.payment_status === "paid" || order.payment_status === "free") {
                 cart.clear();
                 if (!orderSuccessNotified) {
                     notification.show(
-                        order.payment_status === "free" ? "Commande gratuite confirmée." : "Paiement de la commande confirmé.",
+                        order.payment_status === "free" ? "Commande gratuite enregistrée." : "Paiement de la commande confirmé.",
                         "success"
                     );
                     orderSuccessNotified = true;

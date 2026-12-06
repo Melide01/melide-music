@@ -19,6 +19,12 @@
   </url>
 
   <url>
+    <loc>https://www.melide.music/?article</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
     <loc>https://www.melide.music/?page=legal%2Fmentions-legales.md</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
