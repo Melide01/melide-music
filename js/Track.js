@@ -2,6 +2,7 @@ import { Metadata } from "/js/Metadata.js";
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 import { parseLyrics } from "/js/Lyrics.js";
 import { Modal } from "/js/Modal.js";
+import { createAuthorAvatar } from "/js/AuthorProfile.js";
 
 export class Track {
     constructor(project = {}, options = {}) {
@@ -278,13 +279,7 @@ export class Track {
         const display = document.createElement("div");
         display.className = "hor pfp_display";
         this.authorProfiles().forEach(author => {
-            const span = document.createElement("span");
-            span.dataset.name = author.name || "Auteur";
-            const image = document.createElement("img");
-            image.src = author.thumbnail || "/assets/mld_logo_all_white.png";
-            image.alt = author.name || "";
-            span.appendChild(image);
-            display.appendChild(span);
+            display.appendChild(createAuthorAvatar(author));
         });
         return display;
     }
@@ -423,12 +418,7 @@ export class Track {
 
         if (this.authors.length) {
             const pfps = this.authorProfiles().map(author => {
-                const span = document.createElement("span");
-                span.dataset.name = author.name;
-                const img = document.createElement("img");
-                img.src = author.thumbnail || "/assets/mld_logo_all_white.png";
-                span.appendChild(img);
-                return span;
+                return createAuthorAvatar(author);
             });
             pfpDisplay.append(...pfps);
         };

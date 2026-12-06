@@ -1,6 +1,7 @@
 import { Hero } from "/js/Hero.js";
 import { SuperPage } from "/js/SuperPage.js";
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
+import { createAuthorAvatar } from "/js/AuthorProfile.js";
 
 export class VideoGame {
     constructor(project = {}) {
@@ -97,7 +98,7 @@ export class VideoGame {
 
     createNavigation() { const button = document.createElement("button"); button.className = "nav back"; button.type = "button"; button.textContent = "Retour"; button.addEventListener("click", () => button.dispatchEvent(new CustomEvent("project:back", { bubbles: true, detail: { renderer: this } }))); return button; }
 
-    createAuthorDisplay() { const display = document.createElement("div"); display.className = "hor pfp_display"; this.authorProfiles().forEach(author => { const span = document.createElement("span"); span.dataset.name = author.name || "Auteur"; const image = document.createElement("img"); image.src = author.thumbnail || "/assets/mld_logo_all_white.png"; image.alt = author.name || ""; span.appendChild(image); display.appendChild(span); }); return display; }
+    createAuthorDisplay() { const display = document.createElement("div"); display.className = "hor pfp_display"; this.authorProfiles().forEach(author => display.appendChild(createAuthorAvatar(author))); return display; }
 
     createLinkDisplay() { const actions = document.createElement("div"); actions.className = "ver call_action align"; this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); }); return actions; }
 

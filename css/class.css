@@ -332,15 +332,17 @@ footer .dots_menu { top: auto; bottom: 100%; left: 0; right: auto; }
     transform: translate(-50%, .25em);
     padding: .25em .5em;
     border-radius: .25em;
-    background-color: var(--bg-2);
-    color: var(--fg-1);
+    background-color: var(--author-bg, var(--bg-2));
+    color: var(--author-fg, var(--fg-1));
+    font-family: var(--author-font, inherit);
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
     transition: opacity 150ms, transform 150ms;
 }
 .pfp_display > span:nth-child(1)::after { left: 100%; }
-.pfp_display > span:hover::after {
+.pfp_display > span:hover::after,
+.pfp_display > span:focus-within::after {
     opacity: 1;
     transform: translate(-50%, 0);
 }
@@ -743,7 +745,7 @@ input.nav.back:active::after {
     box-shadow: -.5em 0 #5767, -1em 0 #3764, -1.5em 0 #1762;
 }
 
-.project_container .pfp_display > span>img { height: 1em !important; }
+.project_container .pfp_display > span img { height: 1em !important; }
 
 /* -- project search -- */
 .project_container>*:not(.search) { transition: opacity 333ms; }

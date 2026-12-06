@@ -1,4 +1,5 @@
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
+import { createAuthorAvatar } from "/js/AuthorProfile.js";
 
 export class Book {
     constructor(project = {}) {
@@ -83,7 +84,7 @@ export class Book {
 
     createAuthorDisplay() {
         const display = document.createElement("div"); display.className = "hor pfp_display";
-        this.authorProfiles().forEach(author => { const span = document.createElement("span"); span.dataset.name = author.name || "Auteur"; const image = document.createElement("img"); image.src = author.thumbnail || "/assets/mld_logo_all_white.png"; image.alt = author.name || ""; span.appendChild(image); display.appendChild(span); });
+        this.authorProfiles().forEach(author => display.appendChild(createAuthorAvatar(author)));
         return display;
     }
 

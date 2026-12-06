@@ -4,6 +4,58 @@
     gap: calc(var(--space) * var(--gap) * 2.5);
 }
 
+.author_direction_toggle {
+    all: unset;
+    cursor: pointer;
+    align-self: flex-start;
+    background-color: var(--fg-2);
+    color: var(--bg-3);
+    padding: calc(var(--padding)/2);
+    border-radius: var(--border-radius);
+    align-self: end;
+    margin-bottom: var(--margin);
+}
+.author_direction_form select {
+    width: 100%;
+    padding: .65rem .8rem;
+    background: var(--bg-1);
+    color: var(--fg-1);
+    font: inherit;
+}
+.author_direction_preview {
+    align-self: end;
+    width: fit-content;
+    padding: .4em .8em;
+    border-radius: .25em;
+    background: var(--author-bg);
+    color: var(--author-fg);
+    font-family: var(--author-font);
+}
+.public_author {
+    width: min(100%, 70rem);
+    margin: auto;
+    gap: 2rem;
+}
+.public_author_header {
+    display: flex;
+    align-items: center;
+    gap: .7em;
+    padding: 2rem;
+    border-radius: var(--border-radius);
+    background: var(--author-bg, var(--bg-2));
+    color: var(--author-fg, var(--fg-1));
+    font-family: var(--author-font, var(--font-body));
+}
+.public_author_header img {
+    width: clamp(5rem, 18vw, 9rem);
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 50%;
+}
+.public_author_header h1 { font: inherit; font-size: clamp(2rem, 12vw, 4rem); overflow-wrap: anywhere; }
+.public_author li { margin: .5rem 0; }
+.public_author li a { text-decoration: underline; }
+
 .project_workspace {
     width: 100%;
     margin-top: calc(var(--space) * var(--margin) * 3);
@@ -298,6 +350,7 @@
     background: var(--bg-1);
     color: var(--fg-1);
     font: inherit;
+    min-height: 3em;
 }
 
 .author_profile_actions {

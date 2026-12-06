@@ -1,6 +1,8 @@
 # Melide Website
 Ce repo contient les fichiers essentiels au site internet https://www.melide.music
 
+Les auteurs peuvent choisir les couleurs et la police de leur profil dans l'espace auteur. Le profil public `/?author=<ID>` affiche leurs projets et articles publiés. Cette fonctionnalité nécessite la migration D1 `0018_author_artistic_direction.sql` et le déploiement de l'API correspondante.
+
 ## Qui est Melide
 Je suis un artiste basé à Tahiti, je dirige mes morceaux, les composes, les produits, et je touche également à la programmation, l'écriture pour développer ma passion sur différent média.
 

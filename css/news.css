@@ -233,6 +233,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
     gap: calc(var(--space) * var(--gap));
+    overflow-y: auto;
 }
 .author_app_card {
     display: flex;

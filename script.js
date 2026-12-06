@@ -9,6 +9,7 @@ import { NewsContainer, renderNewsArticle } from '/js/News.js';
 import { initializeCustomIcons } from '/js/Icons.js';
 import { Modal } from '/js/Modal.js';
 import { orderStatusLabel } from '/js/Utils.js';
+import { applyAuthorStyle, authorFonts } from '/js/AuthorProfile.js';
 
 const API_URL = "https://api.melide.music";
 
@@ -41,6 +42,7 @@ let authRequestId = 0;
 let viewRequestId = 0;
 let cartAddInProgress = false;
 let authorBindingInProgress = false;
+let linkedAuthors = [];
 
 function redirectToConnect() {
     const returnUrl = new URL(window.location.href);
@@ -81,7 +83,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             event.preventDefault();
             await showAuthorPanel();
             const subsection = link.dataset.app;
-            const author = (window.authors || [])[0];
+            const author = linkedAuthors[0];
             if (author && (subsection === "projects" || (subsection === "articles" && author.newsWriter))) {
                 await showAuthorSubsection(author, subsection);
             }
@@ -268,7 +270,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (params.has("order")) {
         await showOrderStatus(params.get("order"), { addHistory: false, fromOrders: true });
     } else if (params.has("author")) {
-        await showAuthorPanel(false);
+        if (params.get("author")) await showPublicAuthor(params.get("author"), false);
+        else await showAuthorPanel(false);
     } else if (params.has("orders")) {
         const orderId = params.get("orders");
         if (orderId && /^\d+$/.test(orderId)) {
@@ -421,7 +424,13 @@ async function showAuthorPanel(addHistory = true) {
             throw new Error("Aucun accès auteur n’est associé à ce compte.");
         }
 
-        window.authors = authors;
+        linkedAuthors = authors;
+        if (!Array.isArray(window.authors)) window.authors = [];
+        authors.forEach(author => {
+            const index = window.authors.findIndex(item => String(item.id) === String(author.id));
+            if (index >= 0) window.authors[index] = author;
+            else window.authors.push(author);
+        });
         authorPage.replaceChildren(heading);
         for (const author of authors) {
             const panel = await createAuthorPanel(author, requestId);
@@ -516,10 +525,10 @@ async function createAuthorPanel(author, requestId) {
         profileStatus.textContent = "Enregistrement…";
         try {
             const response = await fetch(`${API_URL}/user/authors/${encodeURIComponent(author.id)}`, {
-                method: "PUT",
+                method: "POST",
                 credentials: "include",
                 cache: "no-store",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
                 body: JSON.stringify({ name: nameInput.value.trim() })
             });
             const result = await response.json();
@@ -535,6 +544,87 @@ async function createAuthorPanel(author, requestId) {
         }
     });
     panel.appendChild(profileForm);
+
+    const directionToggle = document.createElement("button");
+    directionToggle.type = "button";
+    directionToggle.className = "author_direction_toggle";
+    directionToggle.textContent = "Direction artistique";
+    const directionForm = document.createElement("form");
+    directionForm.className = "author_profile_form author_direction_form";
+    directionForm.hidden = true;
+    const makeColor = (labelText, value) => {
+        const label = document.createElement("label");
+        label.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = "color";
+        input.value = value;
+        label.appendChild(input);
+        directionForm.appendChild(label);
+        return input;
+    };
+    const foreground = makeColor("Couleur du texte", author.foregroundColor || "#ffffff");
+    const background = makeColor("Couleur du fond", author.backgroundColor || "#222222");
+    const fontLabel = document.createElement("label");
+    fontLabel.textContent = "Police";
+    const font = document.createElement("select");
+    authorFonts.forEach(([value, label]) => font.add(new Option(label, value)));
+    font.value = author.profileFont || "sans";
+    fontLabel.appendChild(font);
+    const preview = document.createElement("p");
+    preview.className = "author_direction_preview";
+    preview.textContent = author.name || "Auteur";
+    const updatePreview = () => applyAuthorStyle(preview, {
+        foregroundColor: foreground.value, backgroundColor: background.value, profileFont: font.value
+    });
+    directionForm.addEventListener("input", updatePreview);
+    updatePreview();
+    const directionActions = document.createElement("div");
+    directionActions.className = "author_profile_actions";
+    const saveDirection = document.createElement("button");
+    saveDirection.type = "submit";
+    saveDirection.textContent = "Enregistrer";
+    const cancelDirection = document.createElement("button");
+    cancelDirection.type = "button";
+    cancelDirection.textContent = "Annuler";
+    cancelDirection.addEventListener("click", () => { directionForm.hidden = true; });
+    directionActions.append(saveDirection, cancelDirection);
+    const directionStatus = document.createElement("p");
+    directionStatus.setAttribute("role", "status");
+    directionStatus.setAttribute("aria-live", "polite");
+    directionForm.append(fontLabel, preview, directionActions, directionStatus);
+    directionToggle.addEventListener("click", () => {
+        foreground.value = author.foregroundColor || "#ffffff";
+        background.value = author.backgroundColor || "#222222";
+        font.value = author.profileFont || "sans";
+        preview.textContent = author.name || "Auteur";
+        updatePreview();
+        directionStatus.textContent = "";
+        directionForm.hidden = false;
+        foreground.focus();
+    });
+    directionForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        saveDirection.disabled = true;
+        directionStatus.textContent = "Enregistrement…";
+        try {
+            const response = await fetch(`${API_URL}/user/authors/${encodeURIComponent(author.id)}`, {
+                method: "POST", credentials: "include", cache: "no-store",
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                body: JSON.stringify({ foregroundColor: foreground.value, backgroundColor: background.value, profileFont: font.value })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Impossible d’enregistrer la direction artistique.");
+            Object.assign(author, result);
+            directionForm.hidden = true;
+            notification.show("Direction artistique enregistrée.", "success");
+        } catch (error) {
+            console.error("Could not save artistic direction.", error);
+            directionStatus.textContent = translateAuthorError(error.message, "Impossible d’enregistrer la direction artistique.");
+        } finally {
+            saveDirection.disabled = false;
+        }
+    });
+    panel.append(directionToggle, directionForm);
 
     const photoForm = document.createElement("form");
     photoForm.className = "author_profile_form author_profile_photo_form";
@@ -646,6 +736,79 @@ async function createAuthorPanel(author, requestId) {
     navigation.append(appsGrid);
     panel.append(navigation);
     return panel;
+}
+
+async function showPublicAuthor(id, addHistory = true) {
+    const requestId = ++viewRequestId;
+    if (addHistory) {
+        const url = navigationUrl();
+        url.searchParams.set("author", id);
+        window.history.pushState({ view: "public-author", authorId: id }, "", url);
+    }
+    setDocumentTitle("Auteur");
+    activeRenderer?.unload?.();
+    activeRenderer = null;
+    projectContainerElement.classList.add("closed");
+    homeElement?.classList.add("closed");
+    cartPage?.remove();
+    cartPage = null;
+    pages.unload();
+    clearAuthorPage();
+    authorPage = document.createElement("main");
+    authorPage.className = "public_author ver";
+    authorPage.textContent = "Chargement…";
+    document.querySelector("header")?.after(authorPage);
+    try {
+        if (!/^[1-9]\d*$/.test(id)) throw new Error("Auteur introuvable.");
+        const [authorResponse, projectResponse, articles] = await Promise.all([
+            fetch(`${API_URL}/public/authors`, { cache: "no-store" }),
+            fetch(`${API_URL}/public/projects`, { cache: "no-store" }),
+            loadNewsArticles()
+        ]);
+        if (!authorResponse.ok || !projectResponse.ok) throw new Error("Impossible de charger le profil auteur.");
+        const [authors, projects] = await Promise.all([authorResponse.json(), projectResponse.json()]);
+        if (!Array.isArray(authors) || !Array.isArray(projects)) throw new Error("Réponse invalide du serveur.");
+        if (requestId !== viewRequestId) return;
+        const author = authors.find(item => String(item.id) === id);
+        if (!author) throw new Error("Auteur introuvable.");
+        setDocumentTitle(author.name);
+        const header = document.createElement("div");
+        header.className = "public_author_header";
+        applyAuthorStyle(header, author);
+        const image = document.createElement("img");
+        image.src = author.thumbnail || "/assets/mld_logo_all_white.png";
+        image.alt = "";
+        const name = document.createElement("h1");
+        name.textContent = author.name || "Auteur";
+        header.append(image, name);
+        const makeList = (title, items, key) => {
+            const section = document.createElement("section");
+            const heading = document.createElement("h2");
+            heading.textContent = title;
+            const list = document.createElement("ul");
+            if (!items.length) {
+                const empty = document.createElement("p");
+                empty.textContent = "Aucun élément publié.";
+                section.append(heading, empty);
+                return section;
+            }
+            items.forEach(item => {
+                const li = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = `?${key}=${encodeURIComponent(key === "article" ? item.slug : item.id)}`;
+                link.textContent = item.title;
+                li.appendChild(link);
+                list.appendChild(li);
+            });
+            section.append(heading, list);
+            return section;
+        };
+        const authorProjects = projects.filter(project => Array.isArray(project.authors) && project.authors.some(authorId => String(authorId) === id));
+        const authorArticles = articles.filter(article => Array.isArray(article.authors) && article.authors.some(item => String(item.id) === id));
+        authorPage.replaceChildren(header, makeList("Projets", authorProjects, "project"), makeList("Articles", authorArticles, "article"));
+    } catch (error) {
+        if (requestId === viewRequestId) authorPage.textContent = error.message || "Impossible de charger le profil auteur.";
+    }
 }
 
 async function showAuthorSubsection(author, subsection) {
@@ -1886,7 +2049,8 @@ window.addEventListener("popstate", event => {
         return;
     }
     if (params.has("author")) {
-        showAuthorPanel(false);
+        if (params.get("author")) showPublicAuthor(params.get("author"), false);
+        else showAuthorPanel(false);
         return;
     }
     pages.unload();
@@ -1938,6 +2102,7 @@ function clearCachedViews() {
     merchContainer?.renderers.forEach(renderer => renderer.unload?.());
     window.projects = [];
     window.authors = [];
+    linkedAuthors = [];
     projectContainer = null;
     merchContainer = null;
     projectsLoading = null;
