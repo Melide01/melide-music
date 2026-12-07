@@ -27,9 +27,18 @@ export function createAuthorAvatar(author) {
     profile.dataset.name = author.name || "Auteur";
     applyAuthorStyle(profile, author);
     const link = document.createElement("a");
-    link.href = `?author=${encodeURIComponent(author.id)}`;
-    link.setAttribute("aria-label", `Profil de ${author.name || "l’auteur"}`);
-    link.addEventListener("click", event => event.stopPropagation());
+    link.href = `?author=${encodeURIComponent(author.slug || author.id)}`;
+    link.setAttribute("aria-label", `Profil de ${author.name || "l’auteur"} (double-clic, toucher ou Entrée)`);
+    link.addEventListener("click", event => {
+        event.stopPropagation();
+        if (event.detail > 0 && event.pointerType !== "touch" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
+    });
+    link.addEventListener("dblclick", event => {
+        event.stopPropagation();
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        window.location.assign(link.href);
+    });
     const image = document.createElement("img");
     image.src = author.thumbnail || "/assets/mld_logo_all_white.png";
     image.alt = "";

@@ -1,6 +1,6 @@
 import { parseMarkdown } from "/js/Markdown.js";
 
-function formattedDate(value) {
+export function formattedDate(value) {
     const date = new Date(value);
     return Number.isFinite(date.getTime())
         ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date)
@@ -10,6 +10,90 @@ function formattedDate(value) {
 function articleTimestamp(article) {
     const date = Date.parse(article.published_at || article.updated_at || article.created_at);
     return Number.isFinite(date) ? date : 0;
+}
+
+export function createFeaturedCarousel(featured, ariaLabel) {
+    if (!featured.length) return null;
+    const carousel = document.createElement("section");
+    carousel.className = "merch_featured";
+    carousel.setAttribute("aria-label", ariaLabel);
+    const viewport = document.createElement("div");
+    viewport.className = "merch_featured_viewport";
+    const track = document.createElement("div");
+    track.className = "merch_featured_track";
+    const slides = featured.map(({ label, title: titleText, image: imageUrl, meta: metaText, summary: summaryText, tags: tagValues, onSelect }) => {
+        const slide = document.createElement("div");
+        slide.className = "merch_featured_slide";
+        slide.setAttribute("role", "group");
+        slide.setAttribute("aria-label", label);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "merch_featured_item";
+        card.setAttribute("aria-label", `${label} : ${titleText}`);
+        const hero = document.createElement("span");
+        hero.className = "merch_featured_hero";
+        const image = document.createElement("img");
+        image.src = imageUrl || "/assets/mld_logo_all_white.png";
+        image.alt = "";
+        image.loading = "lazy";
+        hero.appendChild(image);
+        const details = document.createElement("span");
+        details.className = "news_featured_metadata";
+        const meta = document.createElement("span");
+        meta.className = "news_featured_meta";
+        meta.textContent = metaText || "";
+        const title = document.createElement("strong");
+        title.textContent = titleText;
+        const summary = document.createElement("span");
+        summary.className = "news_featured_summary";
+        summary.textContent = summaryText || "";
+        details.append(meta, title, summary);
+        if (Array.isArray(tagValues) && tagValues.length) {
+            const tags = document.createElement("span");
+            tags.className = "news_featured_tags";
+            tagValues.forEach(value => {
+                const tag = document.createElement("span");
+                tag.textContent = value;
+                tags.appendChild(tag);
+            });
+            details.appendChild(tags);
+        }
+        hero.appendChild(details);
+        card.appendChild(hero);
+        card.addEventListener("click", () => onSelect(card));
+        slide.appendChild(card);
+        track.appendChild(slide);
+        return { slide, label };
+    });
+    viewport.appendChild(track);
+
+    let activeSlide = 0;
+    const controls = document.createElement("div");
+    controls.className = "merch_featured_controls";
+    const indicators = slides.map(({ label }, index) => {
+        const indicator = document.createElement("button");
+        indicator.type = "button";
+        indicator.className = "merch_featured_indicator";
+        indicator.setAttribute("aria-label", `Afficher ${label.toLocaleLowerCase()}`);
+        indicator.addEventListener("click", () => {
+            activeSlide = index;
+            updateSlide();
+        });
+        controls.appendChild(indicator);
+        return indicator;
+    });
+    const updateSlide = () => {
+        track.style.transform = `translateX(-${activeSlide * 100}%)`;
+        slides.forEach(({ slide }, index) => {
+            slide.inert = index !== activeSlide;
+            slide.setAttribute("aria-hidden", String(index !== activeSlide));
+            indicators[index].classList.toggle("selected", index === activeSlide);
+            indicators[index].setAttribute("aria-current", String(index === activeSlide));
+        });
+    };
+    carousel.append(viewport, controls);
+    updateSlide();
+    return carousel;
 }
 
 export class NewsContainer {
@@ -124,97 +208,15 @@ export class NewsContainer {
             latest && { article: latest, label: "Dernier article" },
             randomHistory && { article: randomHistory, label: "À découvrir · Histoire" }
         ].filter(Boolean);
-        if (!featured.length) return null;
-
-        const carousel = document.createElement("section");
-        carousel.className = "merch_featured";
-        carousel.setAttribute("aria-label", "À la une des articles");
-        const viewport = document.createElement("div");
-        viewport.className = "merch_featured_viewport";
-        const track = document.createElement("div");
-        track.className = "merch_featured_track";
-        const slides = featured.map(({ article, label }) => {
-            const slide = document.createElement("div");
-            slide.className = "merch_featured_slide";
-            slide.setAttribute("role", "group");
-            slide.setAttribute("aria-label", label);
-
-            const card = document.createElement("button");
-            card.type = "button";
-            card.className = "merch_featured_item";
-            card.setAttribute("aria-label", `${label} : ${article.title}`);
-            const hero = document.createElement("span");
-            hero.className = "merch_featured_hero";
-            const image = document.createElement("img");
-            image.src = article.banner_url || "/assets/mld_logo_all_white.png";
-            image.alt = "";
-            image.loading = "lazy";
-            hero.appendChild(image);
-
-            const details = document.createElement("span");
-            details.className = "news_featured_metadata";
-            const meta = document.createElement("span");
-            meta.className = "news_featured_meta";
-            meta.textContent = [article.category, formattedDate(article.published_at || article.updated_at || article.created_at)]
-                .filter(Boolean)
-                .join(" · ");
-            const title = document.createElement("strong");
-            title.textContent = article.title;
-            const summary = document.createElement("span");
-            summary.className = "news_featured_summary";
-            summary.textContent = article.summary || "";
-            details.append(meta, title, summary);
-            if (Array.isArray(article.tags) && article.tags.length) {
-                const tags = document.createElement("span");
-                tags.className = "news_featured_tags";
-                article.tags.forEach(value => {
-                    const tag = document.createElement("span");
-                    tag.textContent = value;
-                    tags.appendChild(tag);
-                });
-                details.appendChild(tags);
-            }
-            hero.appendChild(details);
-            card.appendChild(hero);
-            card.addEventListener("click", () => {
-                card.dispatchEvent(new CustomEvent("news:select", {
-                    bubbles: true,
-                    detail: { article }
-                }));
-            });
-            slide.appendChild(card);
-            track.appendChild(slide);
-            return { slide, label };
-        });
-        viewport.appendChild(track);
-
-        let activeSlide = 0;
-        const controls = document.createElement("div");
-        controls.className = "merch_featured_controls";
-        const indicators = slides.map(({ label }, index) => {
-            const indicator = document.createElement("button");
-            indicator.type = "button";
-            indicator.className = "merch_featured_indicator";
-            indicator.setAttribute("aria-label", `Afficher ${label.toLocaleLowerCase()}`);
-            indicator.addEventListener("click", () => {
-                activeSlide = index;
-                updateSlide();
-            });
-            controls.appendChild(indicator);
-            return indicator;
-        });
-        const updateSlide = () => {
-            track.style.transform = `translateX(-${activeSlide * 100}%)`;
-            slides.forEach(({ slide }, index) => {
-                slide.inert = index !== activeSlide;
-                slide.setAttribute("aria-hidden", String(index !== activeSlide));
-                indicators[index].classList.toggle("selected", index === activeSlide);
-                indicators[index].setAttribute("aria-current", String(index === activeSlide));
-            });
-        };
-        carousel.append(viewport, controls);
-        updateSlide();
-        return carousel;
+        return createFeaturedCarousel(featured.map(({ article, label }) => ({
+            label,
+            title: article.title,
+            image: article.banner_url,
+            meta: [article.category, formattedDate(article.published_at || article.updated_at || article.created_at)].filter(Boolean).join(" · "),
+            summary: article.summary,
+            tags: article.tags,
+            onSelect: card => card.dispatchEvent(new CustomEvent("news:select", { bubbles: true, detail: { article } }))
+        })), "À la une des articles");
     }
 
     renderCards(container) {

@@ -5,7 +5,7 @@ import { Notification } from '/js/Notification.js';
 import { createAuthorProjectEditor, translateAuthorError } from '/js/AuthorProjectEditor.js';
 import { createProjectWorkspace } from '/js/ProjectWorkspace.js';
 import { createAuthorNewsEditor } from '/js/AuthorNewsEditor.js';
-import { NewsContainer, renderNewsArticle } from '/js/News.js';
+import { NewsContainer, renderNewsArticle, createFeaturedCarousel, formattedDate } from '/js/News.js?v=2';
 import { initializeCustomIcons } from '/js/Icons.js';
 import { Modal } from '/js/Modal.js';
 import { orderStatusLabel } from '/js/Utils.js';
@@ -34,6 +34,7 @@ let projectsLoading;
 let merchLoading;
 let cartPage;
 let authorPage;
+let authorPaletteCleanup;
 let newsContainer;
 let newsArticles = null;
 let newsLoading = null;
@@ -43,6 +44,85 @@ let viewRequestId = 0;
 let cartAddInProgress = false;
 let authorBindingInProgress = false;
 let linkedAuthors = [];
+
+function relativeLuminance(channels) {
+    const linear = channels.map(value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+function contentColorFromBackground(background) {
+    const luminance = relativeLuminance(background);
+    const contrast = color => {
+        const textLuminance = relativeLuminance(color);
+        return (Math.max(luminance, textLuminance) + 0.05) / (Math.min(luminance, textLuminance) + 0.05);
+    };
+    const value = Math.max(...background);
+    const inverted = value === 0
+        ? [255, 255, 255]
+        : background.map(channel => Math.round(channel * (255 - value) / value));
+    if (contrast(inverted) >= 4.5) return `rgb(${inverted.join(", ")})`;
+    const target = luminance > 0.179 ? 0 : 255;
+    const start = target === 255 && inverted.every(channel => channel === 0) ? background : inverted;
+    let low = 0;
+    let high = 1;
+    const mix = amount => start.map(channel => Math.round(channel + (target - channel) * amount));
+    for (let i = 0; i < 16; i++) {
+        const middle = (low + high) / 2;
+        if (contrast(mix(middle)) >= 4.5) high = middle;
+        else low = middle;
+    }
+    return `rgb(${mix(high).join(", ")})`;
+}
+
+function applyPublicAuthorPalette(element) {
+    const style = getComputedStyle(element);
+    const background = style.backgroundColor;
+    const foreground = style.color;
+    const channels = color => {
+        const match = color.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/);
+        if (!match) throw new Error("Impossible de calculer les couleurs du profil.");
+        return match.slice(1, 4).map(Number);
+    };
+    const backgroundChannels = channels(background);
+    const backgroundLuminance = relativeLuminance(backgroundChannels);
+    const foregroundLuminance = relativeLuminance(channels(foreground));
+    const contrast = (Math.max(backgroundLuminance, foregroundLuminance) + 0.05)
+        / (Math.min(backgroundLuminance, foregroundLuminance) + 0.05);
+    element.style.setProperty("--profile-surface", background);
+    element.style.setProperty("--profile-ink", contrast >= 4.5
+        ? foreground : backgroundLuminance > 0.179 ? "#000000" : "#ffffff");
+    element.style.setProperty("--profile-content-ink", contentColorFromBackground(backgroundChannels));
+}
+
+function socialIcon(hostname) {
+    const brands = [
+        ["instagram", ["instagram.com"]],
+        ["tiktok", ["tiktok.com"]],
+        ["youtube", ["youtube.com", "youtu.be"]],
+        ["spotify", ["spotify.com"]],
+        ["soundcloud", ["soundcloud.com"]],
+        ["deezer", ["deezer.com"]],
+        ["bandcamp", ["bandcamp.com"]],
+        ["twitch", ["twitch.tv"]],
+        ["facebook", ["facebook.com", "fb.com"]],
+        ["twitter", ["twitter.com", "x.com"]],
+        ["patreon", ["patreon.com"]],
+        ["discord", ["discord.com", "discord.gg"]],
+        ["github", ["github.com"]],
+        ["linkedin", ["linkedin.com"]],
+        ["whatsapp", ["whatsapp.com", "wa.me"]],
+        ["telegram", ["telegram.org", "t.me"]],
+        ["reddit", ["reddit.com", "redd.it"]],
+        ["pinterest", ["pinterest.com", "pin.it"]],
+        ["apple", ["music.apple.com", "podcasts.apple.com"]],
+        ["steam", ["steampowered.com", "steamcommunity.com"]]
+    ];
+    const brand = brands.find(([, domains]) => domains.some(domain => hostname === domain || hostname.endsWith(`.${domain}`)));
+    return brand ? `fa-brands fa-${brand[0]}` : "fa-solid fa-arrow-up-right-from-square";
+}
 
 function redirectToConnect() {
     const returnUrl = new URL(window.location.href);
@@ -379,6 +459,8 @@ function navigationUrl(view = "home") {
 }
 
 function clearAuthorPage() {
+    authorPaletteCleanup?.();
+    authorPaletteCleanup = null;
     authorPage?.remove();
     authorPage = null;
 }
@@ -449,6 +531,7 @@ async function showAuthorPanel(addHistory = true) {
 async function createAuthorPanel(author, requestId) {
     const panel = document.createElement("section");
     panel.className = "author_profile ver";
+    applyAuthorStyle(panel, author);
     const profile = document.createElement("div");
     profile.className = "author_profile_header";
     const portrait = document.createElement("div");
@@ -479,6 +562,11 @@ async function createAuthorPanel(author, requestId) {
     identity.append(name, edit);
     profile.append(portrait, identity);
     panel.appendChild(profile);
+    const publicProfileLink = document.createElement("a");
+    publicProfileLink.className = "author_direction_toggle";
+    publicProfileLink.href = `?author=${encodeURIComponent(author.slug || author.id)}`;
+    publicProfileLink.textContent = "Voir mon profil public";
+    panel.appendChild(publicProfileLink);
 
     const profileForm = document.createElement("form");
     profileForm.className = "author_profile_form";
@@ -545,6 +633,95 @@ async function createAuthorPanel(author, requestId) {
     });
     panel.appendChild(profileForm);
 
+    const linksToggle = document.createElement("button");
+    linksToggle.type = "button";
+    linksToggle.className = "author_direction_toggle";
+    linksToggle.textContent = "Modifier mes liens";
+    const linksForm = document.createElement("form");
+    linksForm.className = "author_profile_form author_links_form";
+    linksForm.hidden = true;
+    const linksRows = document.createElement("div");
+    linksRows.className = "author_links_rows";
+    const addLink = document.createElement("button");
+    addLink.type = "button";
+    addLink.textContent = "Ajouter un lien";
+    const linksActions = document.createElement("div");
+    linksActions.className = "author_profile_actions";
+    const saveLinks = document.createElement("button");
+    saveLinks.type = "submit";
+    saveLinks.textContent = "Enregistrer";
+    const cancelLinks = document.createElement("button");
+    cancelLinks.type = "button";
+    cancelLinks.className = "author_profile_cancel";
+    cancelLinks.textContent = "Annuler";
+    const linksStatus = document.createElement("p");
+    linksStatus.setAttribute("role", "status");
+    linksStatus.setAttribute("aria-live", "polite");
+    linksActions.append(saveLinks, cancelLinks);
+    linksForm.append(linksRows, addLink, linksActions, linksStatus);
+    const addLinkRow = (link = {}) => {
+        const row = document.createElement("div");
+        row.className = "author_link_row";
+        const label = document.createElement("input");
+        label.type = "text";
+        label.placeholder = "Nom du lien";
+        label.setAttribute("aria-label", "Nom du lien");
+        label.maxLength = 80;
+        label.required = true;
+        label.value = link.label || "";
+        const url = document.createElement("input");
+        url.type = "url";
+        url.placeholder = "https://...";
+        url.setAttribute("aria-label", "Adresse HTTPS du lien");
+        url.required = true;
+        url.value = link.url || "";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "author_profile_cancel";
+        remove.textContent = "Supprimer";
+        remove.addEventListener("click", () => { row.remove(); addLink.disabled = false; });
+        row.append(label, url, remove);
+        linksRows.appendChild(row);
+        addLink.disabled = linksRows.children.length >= 12;
+    };
+    addLink.addEventListener("click", () => addLinkRow());
+    linksToggle.addEventListener("click", () => {
+        linksRows.replaceChildren();
+        const links = Array.isArray(author.links) ? author.links : Object.entries(author.links || {}).map(([label, url]) => ({ label, url }));
+        links.forEach(addLinkRow);
+        addLink.disabled = linksRows.children.length >= 12;
+        linksStatus.textContent = "";
+        linksForm.hidden = false;
+        (linksRows.querySelector("input") || addLink).focus();
+    });
+    cancelLinks.addEventListener("click", () => { linksForm.hidden = true; });
+    linksForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        saveLinks.disabled = true;
+        linksStatus.textContent = "Enregistrement…";
+        try {
+            const links = [...linksRows.children].map(row => {
+                const [label, url] = row.querySelectorAll("input");
+                return { label: label.value.trim(), url: url.value.trim() };
+            });
+            const response = await fetch(`${API_URL}/user/authors/${encodeURIComponent(author.id)}`, {
+                method: "POST", credentials: "include", cache: "no-store",
+                headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                body: JSON.stringify({ links })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Impossible d’enregistrer les liens.");
+            author.links = result.links;
+            linksForm.hidden = true;
+            notification.show("Liens enregistrés.", "success");
+        } catch (error) {
+            linksStatus.textContent = translateAuthorError(error.message, "Impossible d’enregistrer les liens. Utilisez des adresses HTTPS valides.");
+        } finally {
+            saveLinks.disabled = false;
+        }
+    });
+    panel.append(linksToggle, linksForm);
+
     const directionToggle = document.createElement("button");
     directionToggle.type = "button";
     directionToggle.className = "author_direction_toggle";
@@ -553,29 +730,57 @@ async function createAuthorPanel(author, requestId) {
     directionForm.className = "author_profile_form author_direction_form";
     directionForm.hidden = true;
     const makeColor = (labelText, value) => {
-        const label = document.createElement("label");
+        const field = document.createElement("div");
+        field.className = "author_color_field";
+        const label = document.createElement("span");
         label.textContent = labelText;
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "author_color_button";
         const input = document.createElement("input");
         input.type = "color";
         input.value = value;
-        label.appendChild(input);
-        directionForm.appendChild(label);
-        return input;
+        input.className = "author_color_input";
+        input.tabIndex = -1;
+        input.setAttribute("aria-hidden", "true");
+        swatch.addEventListener("click", () => input.click());
+        field.append(label, swatch, input);
+        directionForm.appendChild(field);
+        return { input, swatch, labelText };
     };
-    const foreground = makeColor("Couleur du texte", author.foregroundColor || "#ffffff");
-    const background = makeColor("Couleur du fond", author.backgroundColor || "#222222");
+    const foregroundField = makeColor("Couleur du texte", author.foregroundColor || "#ffffff");
+    const backgroundField = makeColor("Couleur du fond", author.backgroundColor || "#222222");
+    const foreground = foregroundField.input;
+    const background = backgroundField.input;
     const fontLabel = document.createElement("label");
     fontLabel.textContent = "Police";
     const font = document.createElement("select");
     authorFonts.forEach(([value, label]) => font.add(new Option(label, value)));
     font.value = author.profileFont || "sans";
     fontLabel.appendChild(font);
-    const preview = document.createElement("p");
-    preview.className = "author_direction_preview";
-    preview.textContent = author.name || "Auteur";
-    const updatePreview = () => applyAuthorStyle(preview, {
-        foregroundColor: foreground.value, backgroundColor: background.value, profileFont: font.value
-    });
+    const preview = document.createElement("div");
+    preview.className = "public_author_header author_direction_preview";
+    preview.setAttribute("role", "group");
+    preview.setAttribute("aria-label", "Aperçu du profil public");
+    const previewImage = document.createElement("img");
+    previewImage.src = author.thumbnail || "/assets/mld_logo_all_white.png";
+    previewImage.alt = "";
+    const previewName = document.createElement("strong");
+    previewName.className = "author_direction_preview_name";
+    previewName.textContent = author.name || "Auteur";
+    preview.append(previewImage, previewName);
+    const updatePreview = () => {
+        [foregroundField, backgroundField].forEach(({ input, swatch, labelText }) => {
+            const luminance = relativeLuminance([1, 3, 5].map(index => parseInt(input.value.slice(index, index + 2), 16)));
+            swatch.textContent = input.value.toUpperCase();
+            swatch.style.backgroundColor = input.value;
+            swatch.style.color = luminance > 0.179 ? "#000000" : "#ffffff";
+            swatch.setAttribute("aria-label", `${labelText} : ${input.value.toUpperCase()}`);
+        });
+        applyAuthorStyle(preview, {
+            foregroundColor: foreground.value, backgroundColor: background.value, profileFont: font.value
+        });
+    };
     directionForm.addEventListener("input", updatePreview);
     updatePreview();
     const directionActions = document.createElement("div");
@@ -596,11 +801,12 @@ async function createAuthorPanel(author, requestId) {
         foreground.value = author.foregroundColor || "#ffffff";
         background.value = author.backgroundColor || "#222222";
         font.value = author.profileFont || "sans";
-        preview.textContent = author.name || "Auteur";
+        previewName.textContent = author.name || "Auteur";
+        previewImage.src = author.thumbnail || "/assets/mld_logo_all_white.png";
         updatePreview();
         directionStatus.textContent = "";
         directionForm.hidden = false;
-        foreground.focus();
+        foregroundField.swatch.focus();
     });
     directionForm.addEventListener("submit", async event => {
         event.preventDefault();
@@ -615,6 +821,7 @@ async function createAuthorPanel(author, requestId) {
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || "Impossible d’enregistrer la direction artistique.");
             Object.assign(author, result);
+            applyAuthorStyle(panel, author);
             directionForm.hidden = true;
             notification.show("Direction artistique enregistrée.", "success");
         } catch (error) {
@@ -759,7 +966,6 @@ async function showPublicAuthor(id, addHistory = true) {
     authorPage.textContent = "Chargement…";
     document.querySelector("header")?.after(authorPage);
     try {
-        if (!/^[1-9]\d*$/.test(id)) throw new Error("Auteur introuvable.");
         const [authorResponse, projectResponse, articles] = await Promise.all([
             fetch(`${API_URL}/public/authors`, { cache: "no-store" }),
             fetch(`${API_URL}/public/projects`, { cache: "no-store" }),
@@ -769,43 +975,125 @@ async function showPublicAuthor(id, addHistory = true) {
         const [authors, projects] = await Promise.all([authorResponse.json(), projectResponse.json()]);
         if (!Array.isArray(authors) || !Array.isArray(projects)) throw new Error("Réponse invalide du serveur.");
         if (requestId !== viewRequestId) return;
-        const author = authors.find(item => String(item.id) === id);
+        const author = authors.find(item => String(item.id) === id || item.slug === id);
         if (!author) throw new Error("Auteur introuvable.");
+        window.authors = authors;
+        const authorId = String(author.id);
         setDocumentTitle(author.name);
+        applyAuthorStyle(authorPage, author);
+        applyPublicAuthorPalette(authorPage);
+        const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+        const updatePalette = () => applyPublicAuthorPalette(authorPage);
+        colorScheme.addEventListener("change", updatePalette);
+        authorPaletteCleanup = () => colorScheme.removeEventListener("change", updatePalette);
         const header = document.createElement("div");
         header.className = "public_author_header";
-        applyAuthorStyle(header, author);
         const image = document.createElement("img");
         image.src = author.thumbnail || "/assets/mld_logo_all_white.png";
         image.alt = "";
         const name = document.createElement("h1");
         name.textContent = author.name || "Auteur";
-        header.append(image, name);
-        const makeList = (title, items, key) => {
+        const identity = document.createElement("div");
+        const eyebrow = document.createElement("p");
+        eyebrow.className = "public_author_eyebrow";
+        eyebrow.textContent = "ARTISTE";
+        identity.append(eyebrow, name);
+        const linkList = document.createElement("nav");
+        linkList.className = "public_author_links";
+        linkList.setAttribute("aria-label", "Liens de l’auteur");
+        const links = Array.isArray(author.links) ? author.links : Object.entries(author.links || {}).map(([label, url]) => ({ label, url }));
+        links.forEach(link => {
+            if (!link || typeof link.label !== "string" || typeof link.url !== "string") return;
+            let url;
+            try { url = new URL(link.url); } catch { return; }
+            if (url.protocol !== "https:" || url.username || url.password) return;
+            const anchor = document.createElement("a");
+            anchor.href = url.href;
+            anchor.target = "_blank";
+            anchor.rel = "noopener noreferrer";
+            anchor.title = link.label.trim() || url.hostname;
+            anchor.setAttribute("aria-label", anchor.title);
+            const icon = document.createElement("i");
+            icon.className = socialIcon(url.hostname);
+            icon.setAttribute("aria-hidden", "true");
+            anchor.appendChild(icon);
+            linkList.appendChild(anchor);
+        });
+        if (linkList.children.length) identity.appendChild(linkList);
+        header.append(image, identity);
+        const makeList = (title, items, type) => {
+            if (!items.length) return null;
             const section = document.createElement("section");
+            section.className = "public_author_section";
             const heading = document.createElement("h2");
             heading.textContent = title;
-            const list = document.createElement("ul");
-            if (!items.length) {
-                const empty = document.createElement("p");
-                empty.textContent = "Aucun élément publié.";
-                section.append(heading, empty);
-                return section;
+            section.appendChild(heading);
+            const list = document.createElement("div");
+            list.className = `public_author_cards ${type === "article" ? "news_container" : "project_container"}`;
+            if (type === "article") {
+                const news = new NewsContainer(items);
+                news.search = "";
+                news.category = "";
+                news.renderCards(list);
+            } else {
+                const container = ensureRendererContainer();
+                items.forEach(item => {
+                    const renderer = container.createRenderer(item);
+                    if (renderer) {
+                        const card = renderer.create();
+                        card.tabIndex = 0;
+                        card.setAttribute("role", "link");
+                        card.setAttribute("aria-label", item.title);
+                        card.addEventListener("keydown", event => {
+                            if (event.target === card && event.key === "Enter") {
+                                event.preventDefault();
+                                card.click();
+                            }
+                        });
+                        list.appendChild(card);
+                    }
+                });
             }
-            items.forEach(item => {
-                const li = document.createElement("li");
-                const link = document.createElement("a");
-                link.href = `?${key}=${encodeURIComponent(key === "article" ? item.slug : item.id)}`;
-                link.textContent = item.title;
-                li.appendChild(link);
-                list.appendChild(li);
-            });
-            section.append(heading, list);
+            if (!list.children.length) return null;
+            section.appendChild(list);
             return section;
         };
-        const authorProjects = projects.filter(project => Array.isArray(project.authors) && project.authors.some(authorId => String(authorId) === id));
-        const authorArticles = articles.filter(article => Array.isArray(article.authors) && article.authors.some(item => String(item.id) === id));
-        authorPage.replaceChildren(header, makeList("Projets", authorProjects, "project"), makeList("Articles", authorArticles, "article"));
+        const authorProjects = projects.filter(project => Array.isArray(project.authors) && project.authors.some(item => String(item) === authorId));
+        const authorArticles = articles.filter(article => Array.isArray(article.authors) && article.authors.some(item => String(item.id) === authorId));
+        const now = Date.now();
+        const timestamp = value => { const date = Date.parse(value); return Number.isFinite(date) ? date : 0; };
+        const projectDate = item => timestamp(item.release_date || item.creation_date);
+        const articleDate = item => timestamp(item.published_at || item.updated_at || item.created_at);
+        const recent = (items, date) => items.filter(item => date(item) <= now).sort((a, b) => date(b) - date(a)).slice(0, 1);
+        const upcoming = (items, date) => items.filter(item => date(item) > now).sort((a, b) => date(a) - date(b)).slice(0, 1);
+        const featured = [
+            { label: "Dernier projet en lien", item: recent(authorProjects, projectDate)[0], type: "project" },
+            { label: "Projet à venir", item: upcoming(authorProjects, projectDate)[0], type: "project" },
+            { label: "Dernier article en lien", item: recent(authorArticles, articleDate)[0], type: "article" },
+            { label: "Article à venir", item: upcoming(authorArticles, articleDate)[0], type: "article" }
+        ].filter(entry => entry.item).map(({ label, item, type }) => {
+            const renderer = type === "project" ? ensureRendererContainer().createRenderer(item) : null;
+            if (type === "project" && !renderer) return null;
+            const date = type === "project" ? item.release_date || item.creation_date : item.published_at || item.updated_at || item.created_at;
+            return {
+                label,
+                title: item.title,
+                image: type === "project" ? item.metadata?.thumbnail || "/assets/placeholder.webp" : item.banner_url,
+                meta: [label, formattedDate(date)].filter(Boolean).join(" · "),
+                summary: type === "project" ? item.metadata?.description : item.summary,
+                tags: type === "article" ? item.tags : [],
+                onSelect: card => card.dispatchEvent(new CustomEvent(type === "article" ? "news:select" : "project:select", {
+                    bubbles: true,
+                    detail: type === "article" ? { article: item } : { project: item, renderer }
+                }))
+            };
+        }).filter(Boolean);
+        const carousel = createFeaturedCarousel(featured, "À la une de l’auteur");
+        const sections = [
+            makeList("Projets", authorProjects, "project"),
+            makeList("Articles", authorArticles, "article")
+        ].filter(Boolean);
+        authorPage.replaceChildren(header, ...(carousel ? [carousel] : []), ...sections);
     } catch (error) {
         if (requestId === viewRequestId) authorPage.textContent = error.message || "Impossible de charger le profil auteur.";
     }

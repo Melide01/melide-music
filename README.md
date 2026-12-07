@@ -1,13 +1,17 @@
-# Melide Website
-Ce repo contient les fichiers essentiels au site internet https://www.melide.music
+# Melide
 
-Les auteurs peuvent choisir les couleurs et la police de leur profil dans l'espace auteur. Le profil public `/?author=<ID>` affiche leurs projets et articles publiés. Cette fonctionnalité nécessite la migration D1 `0018_author_artistic_direction.sql` et le déploiement de l'API correspondante.
+Musique, livres et jeux pour partager des émotions et des histoires.
 
-## Qui est Melide
-Je suis un artiste basé à Tahiti, je dirige mes morceaux, les composes, les produits, et je touche également à la programmation, l'écriture pour développer ma passion sur différent média.
+## À propos
 
-## Qu'est ce que je propose ?
-Des musiques dans le style Alternative Pop, ce qui peut changer au fil du temps. J'ai toujours fais de la Pop sous différent genres, maintenant j'essaie de trouver ma singularité.
+Je suis Melide, artiste basé à Tahiti. Je compose et produis mes morceaux, et j'explore aussi l'écriture et le développement de jeux.
 
-# Comment me soutenir ?
-En me suivant sur mes réseaux, Instagram, YouTube et Spotify. Je suis également sur Deezer, TIDAL et d'autres réseaux musicale ! 
+Ma musique navigue entre la pop et l'alternative, à la recherche de ma propre couleur.
+
+## Découvrir mon univers
+
+Retrouvez mes projets et les artistes qui y contribuent sur [melide.music](https://www.melide.music/).
+
+## Me soutenir
+
+Suivez-moi sur [Instagram](https://www.instagram.com/le.melide/) et [YouTube](https://www.youtube.com/@LeMelide/), ou écoutez ma musique sur Spotify, Deezer et TIDAL.

@@ -334,7 +334,7 @@ footer .dots_menu { top: auto; bottom: 100%; left: 0; right: auto; }
     border-radius: .25em;
     background-color: var(--author-bg, var(--bg-2));
     color: var(--author-fg, var(--fg-1));
-    font-family: var(--author-font, inherit);
+    font-family: var(--font-sans);
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;

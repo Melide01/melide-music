@@ -1,0 +1,14 @@
+{
+  "name": "melide-share-preview",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-07",
+  "workers_dev": true,
+  "services": [
+    { "binding": "API", "service": "api" }
+  ],
+  "routes": [
+    { "pattern": "melide.music/*", "zone_name": "melide.music" },
+    { "pattern": "www.melide.music/*", "zone_name": "melide.music" }
+  ],
+  "observability": { "enabled": true }
+}

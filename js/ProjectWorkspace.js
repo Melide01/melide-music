@@ -1,4 +1,5 @@
 import { createDotsMenu } from "/js/Utils.js";
+import { applyAuthorStyle } from "/js/AuthorProfile.js";
 
 function button(text, className = "", iconClass = "") {
     const element = document.createElement("button");
@@ -400,9 +401,24 @@ export function createProjectWorkspace(endpoint) {
     function renderMessages() {
         const list = document.createElement("div");
         list.className = "project_workspace_messages ver";
-        data.messages.forEach(message => {
+        data.messages.forEach((message, index) => {
+            const self = Number(message.authorId) === Number(activeAuthorId);
+            const row = document.createElement("div");
+            row.className = `project_workspace_message_row${self ? " self" : ""}`;
+            const portrait = document.createElement("div");
+            portrait.className = "project_workspace_message_portrait";
+            if (index === 0 || String(data.messages[index - 1].authorId) !== String(message.authorId)) {
+                const image = document.createElement("img");
+                image.src = message.authorThumbnail || "/assets/mld_logo_all_white.png";
+                image.alt = message.authorName || "Auteur";
+                image.title = message.authorName || "Auteur";
+                portrait.appendChild(image);
+            }
             const item = document.createElement("div");
-            item.className = `message${Number(message.authorId) === Number(activeAuthorId) ? " self" : ""}`;
+            item.className = `message${self ? " self" : ""}`;
+            item.setAttribute("role", "group");
+            item.setAttribute("aria-label", message.authorName || "Auteur");
+            applyAuthorStyle(item, message);
             const header = document.createElement("div");
             header.className = "message_header";
             const time = document.createElement("span");
@@ -412,9 +428,7 @@ export function createProjectWorkspace(endpoint) {
                 time.textContent = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                 time.title = localDate(message.createdAt);
             }
-            const author = document.createElement("span");
-            author.textContent = message.authorName;
-            header.append(time, author);
+            header.appendChild(time);
             if (canModerate) {
                 const remove = button("Supprimer", "project_workspace_delete", "fa-solid fa-trash");
                 remove.addEventListener("click", () => {
@@ -428,7 +442,8 @@ export function createProjectWorkspace(endpoint) {
             const content = document.createElement("p");
             content.appendChild(inlineMessageText(message.content));
             item.append(header, content);
-            list.appendChild(item);
+            row.append(portrait, item);
+            list.appendChild(row);
         });
 
         if (!messageForm) {
@@ -442,16 +457,22 @@ export function createProjectWorkspace(endpoint) {
                 event.preventDefault();
                 const content = input.value;
                 input.value = "";
-                void save("/messages", "POST", { authorId: activeAuthorId, content }, current => ({
-                    ...current,
-                    messages: [...current.messages, {
-                        id: `pending-${Date.now()}`,
-                        authorId: activeAuthorId,
-                        authorName: data.authors.find(author => author.id === activeAuthorId)?.name || "",
-                        content,
-                        createdAt: new Date().toISOString()
-                    }]
-                }));
+                void save("/messages", "POST", { authorId: activeAuthorId, content }, current => {
+                    const author = current.authors.find(item => String(item.id) === String(activeAuthorId));
+                    return {
+                        ...current,
+                        messages: [...current.messages, {
+                            id: `pending-${Date.now()}`,
+                            authorId: activeAuthorId,
+                            authorName: author?.name || "",
+                            authorThumbnail: author?.thumbnail,
+                            foregroundColor: author?.foregroundColor,
+                            backgroundColor: author?.backgroundColor,
+                            content,
+                            createdAt: new Date().toISOString()
+                        }]
+                    };
+                });
             });
         }
         if (messageList?.parentNode === panel && messageForm.parentNode === panel) {
