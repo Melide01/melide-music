@@ -1,0 +1,1 @@
+npx.cmd wrangler deploy --config ..\..\share-preview\wrangler.jsonc
