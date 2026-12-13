@@ -379,7 +379,7 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                 addLine.title = "Ajouter une ligne";
                 addLine.setAttribute("aria-label", "Ajouter une ligne");
                 addLine.addEventListener("click", () => {
-                    section.lines.push({ timecode: "", text: "", explanation: "" });
+                    section.lines.push({ timecode: "", author: "", text: "", explanation: "" });
                     renderLyrics();
                     lyricsList.children[sectionIndex]
                         ?.querySelector(".author_lyrics_line:last-child .author_lyrics_text")?.focus();
@@ -472,7 +472,21 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                     const timeCell = document.createElement("div");
                     timeCell.className = "author_lyrics_time";
                     timeCell.append(current, timecode);
-                    row.append(timeCell, text, lineControls, explanation);
+                    const lineAuthors = (Array.isArray(project.authors) ? project.authors : [])
+                        .map(id => (Array.isArray(window.authors) ? window.authors : []).find(author => String(author.id) === String(id)))
+                        .filter(Boolean);
+                    const lineAuthor = document.createElement("select");
+                    lineAuthor.className = "author_lyrics_author";
+                    lineAuthor.setAttribute("aria-label", `Auteur de la ligne ${lineIndex + 1}`);
+                    lineAuthor.add(new Option("Auteur : aucun", ""));
+                    lineAuthors.forEach(author => lineAuthor.add(new Option(author.name || `Auteur ${author.id}`, String(author.id))));
+                    if (line.author && !lineAuthors.some(author => String(author.id) === String(line.author))) {
+                        lineAuthor.add(new Option(`Auteur ${line.author}`, String(line.author)));
+                    }
+                    lineAuthor.value = line.author || "";
+                    lineAuthor.hidden = !lineAuthors.length && !line.author;
+                    lineAuthor.addEventListener("change", () => { line.author = lineAuthor.value; });
+                    row.append(timeCell, text, lineControls, lineAuthor, explanation);
                     lineRefs.set(line, { row, timecode, button: current });
                     const moveLine = enableLyricsReordering(row, lineDrag, lineIndex, lines, renderLyrics);
                     lineHandle.before(lyricsMoreActions([info, duplicateLine, deleteLine], moveLine));

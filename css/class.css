@@ -868,13 +868,12 @@ header > div:last-of-type > *:hover {
     font: inherit;
 }
 .track_lyrics {
-    /* Time values are unitless seconds; playback synchronization will update --currenttime. */
-    --currenttime: 0;
     gap: calc(var(--space) * var(--gap) * 5);
 }
 .track_lyrics_section { gap: calc(var(--space) * var(--gap)); }
 .track_lyrics_section > h3 { margin: 0; font-family: var(--font-label); font-size: .85em; color: var(--fg-3); }
 .track_lyrics_section_timecode { color: var(--fg-3); font-size: .8em; font-variant-numeric: tabular-nums; }
+.lyrics_message_time { display: none; }
 .track_credits { width: 100%; border-collapse: collapse; color: var(--fg-1); text-align: left; }
 .project_credits { color: var(--fg-1); }
 .project_credits > h3 { margin: 0; font-family: var(--font-label); font-size: .85em; font-weight: 500; }
@@ -886,7 +885,7 @@ header > div:last-of-type > *:hover {
 .track_credits td:last-child { line-height: 2em; }
 
 .track_credits a { font-family: var(--author-font, var(--font-body)); text-decoration: underline; text-underline-offset: .2em; }
-.track_lyrics_line { --elapsed: calc(var(--currenttime) - var(--time)); display: flex; align-items: flex-start; gap: calc(var(--space) * var(--gap)); }
+.track_lyrics_line { display: flex; align-items: flex-start; gap: calc(var(--space) * var(--gap)); }
 .track_lyrics_text { color: var(--fg-1); margin: 0; white-space: pre-wrap; text-align: left; font: inherit; }
 button.track_lyrics_text {
     border: 0;
@@ -901,23 +900,55 @@ button.track_lyrics_text:hover {
     background: var(--bg-4);
     color: var(--fg-1);
 }
-.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint) {
+.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint, .message, .karaoke, .screenplay, .crafty) {
     padding: clamp(1.25rem, 4vw, 2.5rem);
     border-radius: .35rem;
     color: var(--lyrics-color);
     background: var(--lyrics-background);
 }
-.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint) :is(.track_lyrics_text, .track_lyrics_section > h3, .track_lyrics_section_timecode) {
+.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint, .message, .karaoke, .screenplay, .crafty) :is(.track_lyrics_text, .track_lyrics_section > h3, .track_lyrics_section_timecode) {
     color: inherit;
 }
-.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint) button.track_lyrics_text {
+.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint, .screenplay) button.track_lyrics_text {
     background: transparent;
     text-decoration: underline dotted;
     text-underline-offset: .25em;
 }
-.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint) button.track_lyrics_text:hover {
+.track_lyrics:is(.note, .matrix, .html, .powershell, .powerpoint, .screenplay) button.track_lyrics_text:hover {
     background: var(--lyrics-highlight);
 }
+.track_lyrics.message {
+    --lyrics-color: #fff;
+    --lyrics-background: #000;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 1.02em;
+    gap: 1.25rem;
+}
+.track_lyrics.message .track_lyrics_section { gap: .25rem; align-items: stretch; }
+.track_lyrics.message .track_lyrics_section > :is(h3, .track_lyrics_section_timecode) { display: none; }
+.track_lyrics.message .lyrics_message_time { display: block; margin-bottom: .6rem; text-align: center; color: #a8a8a8; font-size: .75em; font-variant-numeric: tabular-nums; }
+.track_lyrics.message .track_lyrics_line { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.track_lyrics.message .track_lyrics_line[data-side="other"] { justify-content: flex-start; }
+.lyrics_message_sender { display: none; flex: 0 0 100%; margin: .35rem 0 .1rem .8rem; color: #a8a8a8; font-size: .72em; }
+.track_lyrics.message .lyrics_message_sender { display: none; }
+.track_lyrics.message .track_lyrics_line[data-side="other"][data-avatar] .lyrics_message_sender { display: block; }
+.lyrics_message_avatar { display: none; }
+.track_lyrics.message .track_lyrics_line[data-side="other"] .lyrics_message_avatar { display: block; width: 1.8rem; height: 1.8rem; margin-right: .4rem; border-radius: 50%; object-fit: cover; align-self: flex-end; }
+.track_lyrics.message .track_lyrics_line[data-side="other"]:not([data-avatar]) { padding-left: 2.2rem; }
+.track_lyrics.message .track_lyrics_text {
+    max-width: min(80%, 32rem);
+    padding: .55em .95em;
+    border: 0;
+    border-radius: 1.4em;
+    background: #3797f0;/*
+    background: linear-gradient(135deg, #7c3aed, #3797f0);
+    */color: #fff;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+.track_lyrics.message button.track_lyrics_text { cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+/* Lines bound to another author sit on the left like received messages. */
+.track_lyrics.message .track_lyrics_line[data-side="other"] .track_lyrics_text { background: #262626; }
 .track_lyrics.note {
     --lyrics-color: #1c1c1e;
     --lyrics-background: #fff;
@@ -1001,43 +1032,101 @@ button.track_lyrics_text:hover {
 }
 .track_lyrics.powerpoint .track_lyrics_section > h3 { color: #a63d22; font-family: inherit; font-size: 1.1em; }
 
-/* Synchronized animation: every animation is paused and positioned by --currenttime, so seeking works without JS timers. */
+/* Multi-author themes. Per-line variables set by JS: --author-hue, --author-font; the name label exists on every bound line and the avatar on the first line of a run. */
+.track_lyrics:is(.karaoke, .screenplay, .crafty) .lyrics_message_avatar { display: none; }
+.track_lyrics:is(.karaoke, .screenplay, .crafty) .track_lyrics_line { display: block; }
+.track_lyrics:is(.karaoke, .screenplay) .lyrics_message_sender { display: none; }
+.track_lyrics:is(.karaoke, .screenplay) .track_lyrics_line[data-avatar] .lyrics_message_sender { display: block; margin: 0; color: inherit; }
+.track_lyrics.karaoke {
+    --lyrics-color: #fff;
+    --lyrics-background: radial-gradient(circle at 50% 0%, #3b1d6e, #0c0818 70%);
+    font-family: var(--font-sans);
+    text-align: center;
+}
+.track_lyrics.karaoke .track_lyrics_line { --kc: hsl(var(--author-hue, 200) 95% 72%); margin: .15rem 0; text-align: center; transition: transform .3s ease; }
+.track_lyrics.karaoke .track_lyrics_text { margin: 0; text-align: center; font-size: 1.45em; font-weight: 800; color: var(--kc); }
+.track_lyrics.karaoke .track_lyrics_section > h3 { font-size: .8em; letter-spacing: .3em; text-transform: uppercase; opacity: .55; }
+.track_lyrics.karaoke .track_lyrics_line[data-avatar] .lyrics_message_sender { margin-top: .9rem; color: var(--kc); font-size: .7em; letter-spacing: .2em; text-transform: uppercase; }
+.track_lyrics.screenplay {
+    --lyrics-color: #111;
+    --lyrics-background: #fffdf6;
+    --lyrics-highlight: #ece6cf;
+    font-family: "Courier New", Courier, var(--font-mono), monospace;
+    box-shadow: 0 2px 12px #0003;
+}
+.track_lyrics.screenplay .track_lyrics_section > h3 { font: inherit; text-transform: uppercase; margin-top: 1.5rem; }
+.track_lyrics.screenplay .track_lyrics_section > h3::before { content: "INT. "; }
+.track_lyrics.screenplay .track_lyrics_section > h3::after { content: " – NUIT"; }
+.track_lyrics.screenplay .track_lyrics_line[data-author] { width: min(100%, 26rem); margin-inline: auto; }
+.track_lyrics.screenplay .track_lyrics_line[data-avatar] .lyrics_message_sender { margin-top: 1rem; text-align: center; text-transform: uppercase; }
+.track_lyrics.screenplay .track_lyrics_text { margin: 0; }
+.track_lyrics.crafty {
+    --lyrics-color: #fff;
+    --lyrics-background: #1b1b1b;
+    font-family: Minecraft, var(--font-mono);
+    font-size: .5em;/*
+    text-shadow: .12em .12em 0 #3f3f3f;
+    */border: .25rem solid #555;
+    
+    border-radius: 0;
+}
+.track_lyrics.crafty .track_lyrics_section > h3 { margin: .4rem 0 .2rem; font: inherit; color: #ffff55; text-transform: uppercase; }
+.track_lyrics.crafty .track_lyrics_section > h3::before { content: "["; }
+.track_lyrics.crafty .track_lyrics_section > h3::after { content: "]"; }
+.track_lyrics.crafty .track_lyrics_line { padding: .1em .45em; background: #0008; line-height: 2.0; margin-bottom: .2em; }
+.track_lyrics.crafty .lyrics_message_sender { display: inline; margin: 0 .5ch 0 0; font-size: 1em; color: hsl(var(--author-hue, 0) 80% 65%); }
+.track_lyrics.crafty .lyrics_message_sender::before { content: "<"; color: #fff; }
+.track_lyrics.crafty .lyrics_message_sender::after { content: ">"; color: #fff; }
+.track_lyrics.crafty .track_lyrics_text { display: inline; margin: 0; }
+
+/* Synchronized animation: JS only sets data-state (future/pre/active/past) and --elapsed when an item changes state; CSS animations then run natively. */
 @keyframes lyrics-show { from { opacity: 0; } to { opacity: 1; } }
-@keyframes lyrics-activate { from { opacity: .5; } to { opacity: 1; } }
-@keyframes lyrics-hide { to { filter: opacity(0); } }
-@keyframes lyrics-dim { to { filter: opacity(.5); } }
-@keyframes lyrics-placeholder { from { opacity: 1; } to { opacity: 0; } }
 @keyframes lyrics-caret { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes lyrics-blink { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.track_lyrics_section { --elapsed: calc(var(--currenttime) - var(--time)); }
-.track_lyrics.synced:not(.note, .matrix, .html, .powershell, .powerpoint) .track_lyrics_line.has_time {
-    animation: lyrics-activate .35s ease both paused;
-    animation-delay: calc(var(--elapsed) * -1s);
+.track_lyrics.synced:not(.playing) .lyrics_char,
+.track_lyrics.synced:not(.playing) .lyrics_char::after { animation-play-state: paused !important; }
+.track_lyrics.synced:not(.note, .matrix, .html, .powershell, .powerpoint, .message, .karaoke, .screenplay, .crafty) .track_lyrics_line.has_time { transition: opacity .35s ease; }
+.track_lyrics.synced:not(.note, .matrix, .html, .powershell, .powerpoint, .message, .karaoke, .screenplay, .crafty) .track_lyrics_line:is([data-state="future"], [data-state="pre"]) { opacity: .5; }
+/* Message: bubbles and section timestamps are sent at their time. */
+.track_lyrics.synced.message .track_lyrics_line.has_time[data-state="future"],
+.track_lyrics.synced.message .track_lyrics_section.has_time[data-state="future"] .lyrics_message_time,
+.track_lyrics.synced.message .track_lyrics_section.has_time[data-state="future"] .track_lyrics_line:not(.has_time) { opacity: 0; }
+/* Just before a bubble is sent, a typing indicator takes its place. */
+.track_lyrics.synced.message .track_lyrics_line.has_time[data-state="pre"] .track_lyrics_text { display: none; }
+.track_lyrics.synced.message .track_lyrics_line.has_time[data-state="pre"]::after {
+    content: "écrit…";
+    padding: .55em .95em;
+    border-radius: 1.4em;
+    background: #262626;
+    color: #a8a8a8;
+    font-size: .85em;
+    font-style: italic;
 }
-.track_lyrics.synced:is(.html, .powershell) .track_lyrics_line.has_time,
-.track_lyrics.synced:is(.note, .matrix, .html, .powershell) .track_lyrics_section.has_time > h3 {
-    animation: lyrics-show .01s linear both paused;
-    animation-delay: calc(var(--elapsed) * -1s);
+.track_lyrics.synced.message .track_lyrics_line.has_time:is([data-state="active"], [data-state="past"]),
+.track_lyrics.synced.message .track_lyrics_section.has_time:not([data-state="future"]) .lyrics_message_time {
+    animation: lyrics-show .3s ease both, appear_from_bottom .3s ease both;
 }
+.track_lyrics.synced:is(.html, .powershell) .track_lyrics_line:is([data-state="future"], [data-state="pre"]) { opacity: 0; }
 /* Matrix: the line slot opens 0.8s early with a loading placeholder, then the text is typed. */
-.track_lyrics.synced.matrix .track_lyrics_line.has_time {
-    animation: lyrics-show .01s linear both paused;
-    animation-delay: calc((var(--elapsed) + .8) * -1s);
-}
-.track_lyrics.synced.matrix .track_lyrics_line.has_time::before {
-    animation: lyrics-placeholder .01s linear both paused;
-    animation-delay: calc(var(--elapsed) * -1s);
-}
-.track_lyrics.synced:is(.note, .matrix, .html) .track_lyrics_line.has_time .lyrics_char,
-.track_lyrics.synced:is(.note, .matrix, .html, .powershell) .track_lyrics_section.has_time > h3 .lyrics_char {
+.track_lyrics.synced.matrix .track_lyrics_line[data-state="future"] { opacity: 0; }
+.track_lyrics.synced.matrix .track_lyrics_line.has_time::before { opacity: 0; }
+.track_lyrics.synced.matrix .track_lyrics_line[data-state="pre"]::before { opacity: 1; }
+.track_lyrics.synced:is(.note, .matrix, .html, .screenplay) .track_lyrics_line.has_time .lyrics_char,
+.track_lyrics.synced:is(.note, .matrix, .html, .powershell, .screenplay) .track_lyrics_section > h3[data-state] .lyrics_char {
     --step: min(.04, 1.5 / var(--chars));
     position: relative;
-    animation: lyrics-show .01s linear both paused;
-    animation-delay: calc((var(--i) * var(--step) - var(--elapsed)) * 1s);
 }
-/* Typewriter caret: follows the last typed character, then blinks at the end of the line until the next item starts. */
-.track_lyrics.synced:is(.note, .matrix, .html) .track_lyrics_line.has_time .lyrics_char::after,
-.track_lyrics.synced:is(.note, .matrix, .html, .powershell) .track_lyrics_section.has_time > h3 .lyrics_char::after {
+.track_lyrics.synced:is(.note, .matrix, .html, .screenplay) .track_lyrics_line:is([data-state="future"], [data-state="pre"]) .lyrics_char,
+.track_lyrics.synced:is(.note, .matrix, .html, .powershell, .screenplay) .track_lyrics_section > h3:is([data-state="future"], [data-state="pre"]) .lyrics_char { opacity: 0; }
+.track_lyrics.synced:is(.note, .matrix, .html, .screenplay) .track_lyrics_line[data-state="active"] .lyrics_char,
+.track_lyrics.synced:is(.note, .matrix, .html, .powershell, .screenplay) .track_lyrics_section > h3[data-state="active"] .lyrics_char {
+    opacity: 0;
+    animation: lyrics-show .01s linear forwards;
+    animation-delay: calc((var(--i) * var(--step) - var(--elapsed, 0)) * 1s);
+}
+/* Typewriter caret: only the active item animates; it follows the last typed character, then blinks until the next item starts. */
+.track_lyrics.synced:is(.note, .matrix, .html, .screenplay) .track_lyrics_line[data-state="active"] .lyrics_char::after,
+.track_lyrics.synced:is(.note, .matrix, .html, .powershell, .screenplay) .track_lyrics_section > h3[data-state="active"] .lyrics_char::after {
     content: "";
     position: absolute;
     top: .1em;
@@ -1047,26 +1136,38 @@ button.track_lyrics_text:hover {
     background: currentColor;
     opacity: 0;
     pointer-events: none;
-    animation: lyrics-caret calc(var(--step) * 1s) linear forwards paused;
-    animation-delay: calc((var(--i) * var(--step) - var(--elapsed)) * 1s);
+    animation: lyrics-caret calc(var(--step) * 1s) linear forwards;
+    animation-delay: calc((var(--i) * var(--step) - var(--elapsed, 0)) * 1s);
 }
-.track_lyrics.synced:is(.note, .matrix, .html) .track_lyrics_line.has_time .lyrics_char:last-child::after,
-.track_lyrics.synced:is(.note, .matrix, .html, .powershell) .track_lyrics_section.has_time > h3 .lyrics_char:last-child::after {
-    animation: lyrics-caret calc(var(--step) * 1s) linear forwards paused,
-        lyrics-blink 1s steps(1) infinite forwards paused,
-        lyrics-hide .01s linear forwards paused;
-    animation-delay: calc((var(--i) * var(--step) - var(--elapsed)) * 1s),
-        calc(((var(--i) + 1) * var(--step) - var(--elapsed)) * 1s),
-        calc((var(--caret-end, 86400) - var(--currenttime)) * 1s);
+.track_lyrics.synced:is(.note, .matrix, .html, .screenplay) .track_lyrics_line[data-state="active"] .lyrics_char:last-child::after,
+.track_lyrics.synced:is(.note, .matrix, .html, .powershell, .screenplay) .track_lyrics_section > h3[data-state="active"] .lyrics_char:last-child::after {
+    animation: lyrics-caret calc(var(--step) * 1s) linear forwards, lyrics-blink 1s steps(1) infinite forwards;
+    animation-delay: calc((var(--i) * var(--step) - var(--elapsed, 0)) * 1s),
+        calc(((var(--i) + 1) * var(--step) - var(--elapsed, 0)) * 1s);
 }
-.track_lyrics.synced.powerpoint .track_lyrics_section.has_time > h3 {
-    animation: lyrics-activate .4s ease both paused, lyrics-dim .4s ease both paused;
-    animation-delay: calc(var(--elapsed) * -1s), calc((var(--currenttime) - var(--end, 86400)) * -1s);
+.track_lyrics.synced.powerpoint .track_lyrics_section.has_time > h3 { transition: opacity .4s ease; }
+.track_lyrics.synced.powerpoint .track_lyrics_section.has_time:not([data-state="active"]) > h3 { opacity: .5; }
+.track_lyrics.synced.powerpoint .track_lyrics_line.has_time { transition: opacity .4s ease; }
+.track_lyrics.synced.powerpoint .track_lyrics_line.has_time:is([data-state="future"], [data-state="pre"]),
+.track_lyrics.synced.powerpoint .track_lyrics_section.has_time:not([data-state="active"]) .track_lyrics_line.has_time { opacity: 0; }
+.track_lyrics.synced.powerpoint .track_lyrics_line.has_time:is([data-state="active"], [data-state="past"]) {
+    animation: lyrics-show .4s ease both, appear_from_left .4s ease both;
 }
-.track_lyrics.synced.powerpoint .track_lyrics_line.has_time {
-    animation: lyrics-show .4s ease both paused, appear_from_left .4s ease both paused, lyrics-hide .4s ease both paused;
-    animation-delay: calc(var(--elapsed) * -1s), calc(var(--elapsed) * -1s), calc((var(--currenttime) - var(--end, 86400)) * -1s);
+/* Karaoke: characters fill with the author colour over the time the line stays current. */
+@keyframes lyrics-fill { to { color: var(--kc); } }
+.track_lyrics.synced.karaoke .track_lyrics_line.has_time .lyrics_char { color: #ffffff55; }
+.track_lyrics.synced.karaoke .track_lyrics_line.has_time[data-state="past"] .lyrics_char { color: var(--kc); }
+.track_lyrics.synced.karaoke .track_lyrics_line.has_time[data-state="past"] { opacity: .6; }
+.track_lyrics.synced.karaoke .track_lyrics_line.has_time[data-state="active"] { transform: scale(1.05); }
+.track_lyrics.synced.karaoke .track_lyrics_line.has_time[data-state="active"] .lyrics_char {
+    animation: lyrics-fill .01s linear forwards;
+    animation-delay: calc((var(--i) * var(--dur, 3) / var(--chars) - var(--elapsed, 0)) * 1s);
 }
+/* Screenplay, Crafty: lines are written onto the page when their time comes. */
+.track_lyrics.synced:is(.screenplay, .crafty) .track_lyrics_line.has_time:is([data-state="future"], [data-state="pre"]),
+.track_lyrics.synced:is(.screenplay, .crafty) .track_lyrics_section > h3[data-state="future"] { opacity: 0; }
+.track_lyrics.synced.crafty .track_lyrics_line.has_time:is([data-state="active"], [data-state="past"]),
+.track_lyrics.synced.crafty .track_lyrics_section > h3:is([data-state="active"], [data-state="past"]) { animation: lyrics-show .15s steps(3) both; }
 .project_container > .book > img {
     height: 100%;
     width: auto;

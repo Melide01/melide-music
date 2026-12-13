@@ -21,6 +21,11 @@
 }
 
 @font-face {
+    font-family: Minecraft;
+    src: url(/fonts/MinecraftStandard.otf) format("opentype");
+}
+
+@font-face {
     font-family: Melide;
     src: url(/fonts/MelideSerif.ttf);
 }

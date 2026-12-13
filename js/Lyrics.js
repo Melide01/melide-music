@@ -19,11 +19,14 @@ export function parseLyrics(value) {
 
         const timed = line.match(/^\{(\d+):([0-5]\d)(?::(\d{1,3}))?\}\s*/);
         const timecode = timed ? `${timed[1]}:${timed[2]}${timed[3] ? `:${timed[3]}` : ""}` : "";
-        const content = timed ? line.slice(timed[0].length) : line;
+        const afterTime = timed ? line.slice(timed[0].length) : line;
+        const bound = afterTime.match(/^\(@(\d+)\)\s*/);
+        const content = bound ? afterTime.slice(bound[0].length) : afterTime;
         const explanationMatch = content.match(/\s+\[([^\]]*)\]\s*$/);
         const lyric = explanationMatch ? content.slice(0, explanationMatch.index).trimEnd() : content;
         current.lines.push({
             timecode,
+            author: bound ? bound[1] : "",
             text: lyric,
             explanation: explanationMatch ? explanationMatch[1] : ""
         });
@@ -40,7 +43,8 @@ export function serializeLyrics(sections) {
             const prefix = timecode ? `{${timecode}} ` : "";
             const text = line.text.trim().replace(/\s*\r?\n\s*/g, " ");
             const explanation = line.explanation.trim().replace(/\s*\r?\n\s*/g, " ");
-            return `${prefix}${text}${explanation ? ` [${explanation}]` : ""}`;
+            const author = /^\d+$/.test(String(line.author || "")) ? `(@${line.author}) ` : "";
+            return `${prefix}${author}${text}${explanation ? ` [${explanation}]` : ""}`;
         });
         const title = section.title.trim();
         const timecode = parseTimecode(section.timecode);

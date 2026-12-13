@@ -22,7 +22,7 @@
 }
 .track_waveform_bars { display: flex; align-items: center; justify-content: space-between; gap: .25rem; width: 100%; height: max(2vh, 14px); }
 .track_waveform_bars span {
-    padding: 3px;
+    flex: 1 1 0;
     height: calc(2px + var(--volume) * (max(2vh, 14px) - 2px));
     min-width: 0;
     border-radius: 2px;

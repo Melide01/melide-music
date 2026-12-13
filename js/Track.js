@@ -13,7 +13,11 @@ const lyricsThemes = [
     ["matrix", "Matrix"],
     ["html", "HTML"],
     ["powershell", "PowerShell"],
-    ["powerpoint", "PowerPoint"]
+    ["powerpoint", "PowerPoint"],
+    ["message", "Message"],
+    ["karaoke", "Karaoké"],
+    ["screenplay", "Scénario"],
+    ["crafty", "Crafty"]
 ];
 
 export class Track {
@@ -233,7 +237,13 @@ export class Track {
             }));
         };
         const sections = parseLyrics(lyrics);
+        // Message theme: one bound author is randomly "us" (right side); every other author is a sender on the left.
+        const lyricAuthors = [...new Set(sections.flatMap(section => section.lines.map(line => line.author)).filter(Boolean))];
+        const selfAuthor = lyricAuthors.length ? lyricAuthors[Math.floor(Math.random() * lyricAuthors.length)] : "";
+        const authorName = id => (Array.isArray(window.authors) ? window.authors : []).find(author => String(author.id) === String(id))?.name || "";
         const timedItems = [];
+        const sectionElements = [];
+        const stampers = [];
         const sectionTimes = sections.map(section => secondsOf(section.timecode) ?? secondsOf(section.lines.find(line => line.timecode)?.timecode));
         sections.forEach((section, sectionIndex) => {
             const sectionElement = document.createElement("section");
@@ -242,8 +252,7 @@ export class Track {
             if (sectionTime !== null) {
                 const nextTime = sectionTimes.slice(sectionIndex + 1).find(time => time !== null);
                 sectionElement.classList.add("has_time");
-                sectionElement.style.setProperty("--time", String(sectionTime));
-                sectionElement.style.setProperty("--end", String(nextTime ?? 86400));
+                sectionElements.push({ element: sectionElement, time: sectionTime, end: nextTime ?? 86400 });
             }
             if (section.title) {
                 const heading = document.createElement("h3");
@@ -258,13 +267,41 @@ export class Track {
                 timecode.textContent = section.timecode;
                 sectionElement.appendChild(timecode);
             }
+            const stamp = document.createElement("time");
+            stamp.className = "lyrics_message_time";
+            const formatNow = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            stamp.textContent = formatNow();
+            sectionElement.appendChild(stamp);
+            if (sectionTime !== null) stampers.push([sectionElement, stamp]);
+            let previousAuthor = "";
             section.lines.forEach(line => {
                 const row = document.createElement("div");
                 row.className = "track_lyrics_line";
+                if (line.author) {
+                    const profile = (Array.isArray(window.authors) ? window.authors : []).find(author => String(author.id) === String(line.author));
+                    row.dataset.author = line.author;
+                    row.dataset.side = line.author === selfAuthor ? "self" : "other";
+                    row.style.setProperty("--author-hue", String((lyricAuthors.indexOf(line.author) * 137 + 20) % 360));
+                    if (profile) applyAuthorStyle(row, profile);
+                    // Themes decide which of these are visible; the first line of a run also carries the avatar.
+                    const sender = document.createElement("span");
+                    sender.className = "lyrics_message_sender";
+                    sender.textContent = profile?.name || authorName(line.author);
+                    row.appendChild(sender);
+                    if (line.author !== previousAuthor) {
+                        const avatar = document.createElement("img");
+                        avatar.className = "lyrics_message_avatar";
+                        avatar.src = profile?.thumbnail || "/assets/mld_logo_all_white.png";
+                        avatar.alt = "";
+                        avatar.loading = "lazy";
+                        row.appendChild(avatar);
+                        row.dataset.avatar = "";
+                    }
+                }
+                previousAuthor = line.author || "";
                 const lineTime = secondsOf(line.timecode);
                 if (lineTime !== null) {
                     row.classList.add("has_time");
-                    row.style.setProperty("--time", String(lineTime));
                     timedItems.push([row, lineTime]);
                 }
                 const lyric = document.createElement(line.explanation ? "button" : "p");
@@ -284,20 +321,49 @@ export class Track {
             });
             content.appendChild(sectionElement);
         });
-        timedItems.forEach(([element], index) => element.style.setProperty("--caret-end", String(timedItems[index + 1]?.[1] ?? 86400)));
+        const tracked = [];
+        timedItems.forEach(([element, time], index) => {
+            const next = timedItems[index + 1]?.[1] ?? 86400;
+            const typing = Math.min(3, .6 + (element.querySelector?.(".track_lyrics_text")?.textContent.length || 0) * .04);
+            tracked.push({ element, time, end: next > time ? next : time + 2, lead: element.tagName === "H3" ? 0 : 0.8, typing, state: "" });
+            // Karaoke fills a line over the time it stays on screen.
+            if (element.tagName !== "H3") element.style.setProperty("--dur", String(Math.min(6, Math.max(1, next - time))));
+        });
+        sectionElements.forEach(({ element, time, end }) => tracked.push({ element, time, end, lead: 0, state: "" }));
         wrapper.append(themeLabel, content);
         panel.replaceChildren(wrapper);
         const audioUrl = this.audioUrl();
         if (audioUrl) {
+            // Only elements whose state changes are touched; CSS animations then run natively instead of being rescrubbed every frame.
             let lastTime = -1;
+            let lastPlaying = false;
+            const clear = () => tracked.forEach(item => {
+                item.state = "";
+                delete item.element.dataset.state;
+                item.element.style.removeProperty("--elapsed");
+            });
             this.lyricsUnwatch = page_audio_controls.watch(({ url, time, playing }) => {
                 const synced = url === audioUrl;
                 content.classList.toggle("synced", synced);
-                if (!synced) { lastTime = -1; content.style.removeProperty("--currenttime"); return; }
-                if (!playing || Math.abs(time - lastTime) >= 0.03) {
-                    lastTime = time;
-                    content.style.setProperty("--currenttime", time.toFixed(3));
-                }
+                content.classList.toggle("playing", synced && playing);
+                if (!synced) { if (lastTime !== -1) clear(); lastTime = -1; return; }
+                const jumped = lastTime < 0 || time < lastTime || time - lastTime > 0.5 || (!playing && time !== lastTime) || playing !== lastPlaying;
+                lastTime = time;
+                lastPlaying = playing;
+                const messaging = content.classList.contains("message");
+                tracked.forEach(item => {
+                    // Message theme: a longer line is "typed" for longer before it is sent.
+                    const lead = messaging && item.typing && item.lead ? item.typing : item.lead;
+                    const state = time < item.time - lead ? "future" : time < item.time ? "pre" : time < item.end ? "active" : "past";
+                    const changed = state !== item.state;
+                    if (changed) {
+                        item.state = state;
+                        item.element.dataset.state = state;
+                        // Message theme: a section's timestamp is the viewer's local time at the moment the section starts.
+                        if (state === "active") stampers.find(([section]) => section === item.element)?.[1].replaceChildren(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+                    }
+                    if (state === "active" && (changed || jumped)) item.element.style.setProperty("--elapsed", (time - item.time).toFixed(3));
+                });
             });
         }
     }
