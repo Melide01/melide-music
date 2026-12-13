@@ -2,7 +2,19 @@ import { Metadata } from "/js/Metadata.js";
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 import { parseLyrics } from "/js/Lyrics.js";
 import { Modal } from "/js/Modal.js";
-import { createAuthorAvatar } from "/js/AuthorProfile.js";
+import { applyAuthorStyle, createAuthorAvatar } from "/js/AuthorProfile.js";
+import { page_audio_controls } from "/js/PageAudioControls.js";
+import { renderAudioWaveform } from "/js/AudioWaveform.js";
+import { projectCredits, createCreditsTable } from "/js/Credits.js";
+
+const lyricsThemes = [
+    ["", "Par défaut"],
+    ["note", "Note"],
+    ["matrix", "Matrix"],
+    ["html", "HTML"],
+    ["powershell", "PowerShell"],
+    ["powerpoint", "PowerPoint"]
+];
 
 export class Track {
     constructor(project = {}, options = {}) {
@@ -21,6 +33,7 @@ export class Track {
             ? this.data.album_tracks.some(track => track?.metadata?.explicit === true || track?.explicit === true)
             : this.metadataData.explicit === true || this.data.explicit === true;
         this.albumRenderer = options.albumRenderer || null;
+        this.lyricsTheme = "";
         this.links = this.normalizeLinks(this.metadataData.links);
         this.track_card = null;
         this.track_element = null;
@@ -31,6 +44,15 @@ export class Track {
             links: this.links
         });
         this.releaseTimer = null;
+        this.waveformAbort = null;
+    }
+
+    audioUrl() {
+        if (typeof this.metadataData.audioKey !== "string" || !this.metadataData.audioKey ||
+            !Number.isSafeInteger(Number(this.id)) || Number(this.id) < 1) return null;
+        const url = new URL(`/public/project-audio/${encodeURIComponent(this.id)}`, "https://api.melide.music");
+        url.searchParams.set("v", this.metadataData.audioKey);
+        return url.href;
     }
 
     normalizeLinks(links) {
@@ -91,6 +113,18 @@ export class Track {
         wrapper.append(image, content);
         track.appendChild(wrapper);
         section.appendChild(track);
+        const audioUrl = this.audioUrl();
+        if (audioUrl) {
+            const waveform = document.createElement("div");
+            waveform.className = "track_waveform";
+            waveform.setAttribute("role", "status");
+            for (const [key, property] of [["barLowColor", "--bar-low-color"], ["barHighColor", "--bar-high-color"]]) {
+                if (/^#[0-9a-f]{6}$/i.test(this.metadataData[key] || "")) waveform.style.setProperty(property, this.metadataData[key]);
+            }
+            section.appendChild(waveform);
+            this.waveformAbort = new AbortController();
+            void renderAudioWaveform(waveform, audioUrl, this.waveformAbort.signal);
+        }
         const contentController = this.createContentController();
         if (contentController) section.appendChild(contentController);
 
@@ -108,12 +142,7 @@ export class Track {
         if (typeof lyrics === "string" && lyrics.trim()) {
             contents.push({ label: "Paroles", render: panel => this.renderLyrics(panel, lyrics) });
         }
-        const credits = this.authorProfiles()
-            .map(author => ({
-                name: author.name || "Auteur",
-                type: this.data.authorCollaboratorTypes?.[author.id] || ""
-            }))
-            .filter(credit => credit.type);
+        const credits = projectCredits(this.data, this.authorProfiles());
         if (credits.length) {
             contents.push({ label: "Crédits", render: panel => this.renderCredits(panel, credits) });
         }
@@ -164,27 +193,63 @@ export class Track {
     }
 
     renderCredits(panel, credits) {
-        const list = document.createElement("dl");
-        list.className = "track_credits ver";
-        credits.forEach(credit => {
-            const type = document.createElement("dt");
-            type.textContent = credit.type;
-            const name = document.createElement("dd");
-            name.textContent = credit.name;
-            list.append(type, name);
-        });
-        panel.replaceChildren(list);
+        panel.replaceChildren(createCreditsTable(credits));
     }
 
     renderLyrics(panel, lyrics) {
+        this.lyricsUnwatch?.();
+        this.lyricsUnwatch = null;
+        const wrapper = document.createElement("div");
+        wrapper.className = "track_lyrics_view ver";
+        const themeLabel = document.createElement("label");
+        themeLabel.className = "track_lyrics_theme";
+        const themeSelect = document.createElement("select");
+        themeSelect.setAttribute("aria-label", "Changer le thème");
+        lyricsThemes.forEach(([value, label]) => themeSelect.add(new Option(label, value)));
+        themeSelect.value = this.lyricsTheme;
+        themeLabel.appendChild(themeSelect);
         const content = document.createElement("div");
-        content.className = "track_lyrics ver";
-        parseLyrics(lyrics).forEach(section => {
+        content.className = "lyrics track_lyrics ver";
+        if (this.lyricsTheme) content.classList.add(this.lyricsTheme);
+        themeSelect.addEventListener("change", () => {
+            if (this.lyricsTheme) content.classList.remove(this.lyricsTheme);
+            this.lyricsTheme = themeSelect.value;
+            if (this.lyricsTheme) content.classList.add(this.lyricsTheme);
+        });
+        const secondsOf = timecode => {
+            const [minutes, seconds, millis = "0"] = String(timecode || "").split(":");
+            const total = Number(minutes) * 60 + Number(seconds) + Number(millis.padEnd(3, "0")) / 1000;
+            return timecode && Number.isFinite(total) ? total : null;
+        };
+        const addChars = (element, text) => {
+            const chars = Array.from(text);
+            element.style.setProperty("--chars", String(chars.length));
+            element.replaceChildren(...chars.map((char, index) => {
+                const span = document.createElement("span");
+                span.className = "lyrics_char";
+                span.style.setProperty("--i", String(index));
+                span.textContent = char;
+                return span;
+            }));
+        };
+        const sections = parseLyrics(lyrics);
+        const timedItems = [];
+        const sectionTimes = sections.map(section => secondsOf(section.timecode) ?? secondsOf(section.lines.find(line => line.timecode)?.timecode));
+        sections.forEach((section, sectionIndex) => {
             const sectionElement = document.createElement("section");
             sectionElement.className = "track_lyrics_section ver";
+            const sectionTime = sectionTimes[sectionIndex];
+            if (sectionTime !== null) {
+                const nextTime = sectionTimes.slice(sectionIndex + 1).find(time => time !== null);
+                sectionElement.classList.add("has_time");
+                sectionElement.style.setProperty("--time", String(sectionTime));
+                sectionElement.style.setProperty("--end", String(nextTime ?? 86400));
+            }
             if (section.title) {
                 const heading = document.createElement("h3");
-                heading.textContent = section.title;
+                addChars(heading, section.title);
+                heading.dataset.trackTitle = this.title;
+                if (sectionTime !== null) timedItems.push([heading, sectionTime]);
                 sectionElement.appendChild(heading);
             }
             if (section.timecode) {
@@ -196,9 +261,15 @@ export class Track {
             section.lines.forEach(line => {
                 const row = document.createElement("div");
                 row.className = "track_lyrics_line";
+                const lineTime = secondsOf(line.timecode);
+                if (lineTime !== null) {
+                    row.classList.add("has_time");
+                    row.style.setProperty("--time", String(lineTime));
+                    timedItems.push([row, lineTime]);
+                }
                 const lyric = document.createElement(line.explanation ? "button" : "p");
                 lyric.className = line.explanation ? "track_lyrics_text has_explanation" : "track_lyrics_text";
-                lyric.textContent = line.text;
+                addChars(lyric, line.text);
                 if (line.explanation) {
                     lyric.type = "button";
                     lyric.setAttribute("aria-label", `Afficher l’explication de : ${line.text}`);
@@ -213,7 +284,22 @@ export class Track {
             });
             content.appendChild(sectionElement);
         });
-        panel.replaceChildren(content);
+        timedItems.forEach(([element], index) => element.style.setProperty("--caret-end", String(timedItems[index + 1]?.[1] ?? 86400)));
+        wrapper.append(themeLabel, content);
+        panel.replaceChildren(wrapper);
+        const audioUrl = this.audioUrl();
+        if (audioUrl) {
+            let lastTime = -1;
+            this.lyricsUnwatch = page_audio_controls.watch(({ url, time, playing }) => {
+                const synced = url === audioUrl;
+                content.classList.toggle("synced", synced);
+                if (!synced) { lastTime = -1; content.style.removeProperty("--currenttime"); return; }
+                if (!playing || Math.abs(time - lastTime) >= 0.03) {
+                    lastTime = time;
+                    content.style.setProperty("--currenttime", time.toFixed(3));
+                }
+            });
+        }
     }
 
     renderAlbumTracks(panel) {
@@ -287,6 +373,20 @@ export class Track {
     createLinkDisplay() {
         const actions = document.createElement("div");
         actions.className = "ver call_action align";
+        const audioUrl = this.audioUrl();
+        if (audioUrl) {
+            const play = document.createElement("button");
+            play.type = "button";
+            play.className = "track_audio_play";
+            play.setAttribute("aria-label", "Écouter");
+            play.title = "Écouter";
+            const icon = document.createElement("i");
+            icon.className = "fa-solid fa-play";
+            icon.setAttribute("aria-hidden", "true");
+            play.appendChild(icon);
+            play.addEventListener("click", () => { void page_audio_controls.play({ url: audioUrl, title: this.title, cover: this.metadataData.thumbnail || null }); });
+            actions.appendChild(play);
+        }
         this.links.forEach(link => {
             const shop = isShopLink(link.url);
             const service = this.linkService(link.url);
@@ -329,6 +429,10 @@ export class Track {
     }
 
     unload() {
+        this.lyricsUnwatch?.();
+        this.lyricsUnwatch = null;
+        this.waveformAbort?.abort();
+        this.waveformAbort = null;
         if (this.releaseTimer) window.clearTimeout(this.releaseTimer);
         this.releaseTimer = null;
         if (this.metadata) this.metadata.unload();

@@ -1,4 +1,5 @@
 import { parseLyrics, serializeLyrics } from "/js/Lyrics.js";
+import { page_audio_controls } from "/js/PageAudioControls.js";
 
 function makeInput(labelText, type, value, className = "") {
     const label = document.createElement("label");
@@ -54,19 +55,49 @@ function lyricsAction(label, icon, handler, className = "") {
     return button;
 }
 
+function lyricsMoreActions(actions, move) {
+    const menu = document.createElement("details");
+    menu.className = "author_lyrics_more";
+    const toggle = document.createElement("summary");
+    toggle.setAttribute("aria-label", "Plus d’options");
+    toggle.title = "Plus d’options";
+    toggle.textContent = "⋯";
+    const list = document.createElement("div");
+    list.className = "author_lyrics_more_list";
+    [...actions.map(button => [button.title, () => button.click()]),
+        ["Déplacer vers le haut", () => move(-1)],
+        ["Déplacer vers le bas", () => move(1)]
+    ].forEach(([label, action]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", () => {
+            menu.open = false;
+            action();
+        });
+        list.appendChild(button);
+    });
+    menu.append(toggle, list);
+    return menu;
+}
+
 function enableLyricsReordering(row, source, index, list, onReorder) {
     const handle = row.querySelector(".author_lyrics_drag_handle");
+    const move = offset => {
+        const target = index + offset;
+        if (target < 0 || target >= source.items.length) return;
+        const [moved] = source.items.splice(index, 1);
+        source.items.splice(target, 0, moved);
+        onReorder();
+        list.children[target]?.querySelector(".author_lyrics_drag_handle")?.focus();
+    };
     handle.draggable = true;
     handle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
     handle.addEventListener("keydown", event => {
         const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-        const target = index + offset;
-        if (!offset || target < 0 || target >= source.items.length) return;
+        if (!offset) return;
         event.preventDefault();
-        const [moved] = source.items.splice(index, 1);
-        source.items.splice(target, 0, moved);
-        onReorder();
-        list.querySelectorAll(".author_lyrics_drag_handle")[target]?.focus();
+        move(offset);
     });
     handle.addEventListener("dragstart", event => {
         source.draggedIndex = index;
@@ -97,6 +128,7 @@ function enableLyricsReordering(row, source, index, list, onReorder) {
         source.draggedIndex = null;
         onReorder();
     });
+    return move;
 }
 
 function normalizedLinks(links) {
@@ -129,6 +161,8 @@ export function translateAuthorError(message, fallback) {
         "Release date must be a valid date": "La date de sortie n’est pas valide.",
         "Project metadata must be an object": "Les informations du projet ne sont pas valides.",
         "Project metadata is too large": "Les informations du projet sont trop volumineuses.",
+        "Project metadata changed; reload before saving": "Les informations du projet ont changé. Rechargez la page avant d’enregistrer.",
+        "Only an administrator can change the project audio": "Seul un administrateur peut modifier le fichier audio.",
         "Project thumbnail URL is too long": "L’adresse de l’image du projet est trop longue.",
         "Project links must be an array": "La liste des liens du projet n’est pas valide.",
         "Project link must be a valid HTTP or HTTPS URL or site-relative path": "Chaque lien doit être une adresse HTTP(S) valide ou un chemin du site."
@@ -146,12 +180,17 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     save.type = "submit";
     save.className = "author_editor_save";
     save.textContent = "Sauvegarder";
+    const unsaved = document.createElement("span");
+    unsaved.className = "author_editor_unsaved";
+    unsaved.setAttribute("role", "status");
+    unsaved.hidden = true;
+    unsaved.textContent = "Modifications non enregistrées";
     const status = document.createElement("p");
     status.className = "author_editor_status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     status.textContent = initialStatus;
-    toolbar.append(save, status);
+    toolbar.append(save, unsaved, status);
     editor.appendChild(toolbar);
 
     const metadata = project.metadata && typeof project.metadata === "object" ? { ...project.metadata } : {};
@@ -219,9 +258,19 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     let lyricsSections = null;
     if (String(project.type).toLowerCase() === "track") {
         lyricsSections = parseLyrics(metadata.lyrics || "");
-        const lyricsEditor = document.createElement("section");
+        const lyricsEditor = document.createElement("dialog");
         lyricsEditor.className = "author_lyrics_editor";
-        lyricsEditor.hidden = true;
+        lyricsEditor.setAttribute("aria-label", "Modifier les paroles");
+        const lyricsHeader = document.createElement("div");
+        lyricsHeader.className = "author_lyrics_header";
+        const lyricsTitle = document.createElement("h2");
+        lyricsTitle.textContent = "Modifier les paroles";
+        const closeLyrics = document.createElement("button");
+        closeLyrics.type = "button";
+        closeLyrics.className = "author_editor_text_button";
+        closeLyrics.textContent = "Fermer";
+        closeLyrics.addEventListener("click", () => lyricsEditor.close());
+        lyricsHeader.append(lyricsTitle, closeLyrics);
         const lyricsToolbar = document.createElement("div");
         lyricsToolbar.className = "author_lyrics_toolbar";
         const addSection = document.createElement("button");
@@ -230,8 +279,57 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
         addSection.textContent = "Ajouter une section";
         const lyricsList = document.createElement("div");
         lyricsList.className = "author_lyrics_sections";
+        const audioUrl = typeof metadata.audioKey === "string" && metadata.audioKey && Number(project.id) > 0
+            ? new URL(`/public/project-audio/${encodeURIComponent(project.id)}?v=${encodeURIComponent(metadata.audioKey)}`, "https://api.melide.music").href
+            : "";
+        const syncButton = document.createElement("button");
+        syncButton.type = "button";
+        syncButton.className = "author_editor_text_button author_lyrics_sync";
+        syncButton.textContent = "Synchroniser";
+        const syncStatus = document.createElement("span");
+        syncStatus.className = "author_lyrics_sync_status";
+        syncStatus.setAttribute("role", "status");
+        const lineRefs = new Map();
+        let syncLine = null;
+        const allLines = () => lyricsSections.flatMap(section => section.lines);
+        const currentLine = () => {
+            const lines = allLines();
+            return lines.includes(syncLine) ? syncLine : lines.find(line => !String(line.timecode || "").trim()) || null;
+        };
+        const refreshSync = (state = page_audio_controls.state()) => {
+            const target = currentLine();
+            lineRefs.forEach((ref, line) => {
+                const active = line === target;
+                ref.row.classList.toggle("is_sync_target", active);
+                ref.button.setAttribute("aria-pressed", String(active));
+            });
+            const matches = Boolean(audioUrl) && state.url === audioUrl;
+            syncButton.disabled = !matches || !target;
+            syncStatus.textContent = !audioUrl ? "Aucun audio lié à ce morceau."
+                : !matches ? "Le lecteur ne lit pas ce morceau."
+                : !target ? "Aucune ligne à synchroniser." : "";
+        };
+        const formatSyncTime = seconds => {
+            const total = Math.min(Math.floor(seconds * 1000), (99 * 60 + 59) * 1000 + 999);
+            const whole = Math.floor(total / 1000);
+            return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}:${String(total % 1000).padStart(3, "0")}`;
+        };
+        syncButton.addEventListener("click", () => {
+            const state = page_audio_controls.state();
+            const target = currentLine();
+            const ref = lineRefs.get(target);
+            if (!target || !ref || state.url !== audioUrl) return;
+            target.timecode = formatSyncTime(state.time);
+            ref.timecode.value = target.timecode;
+            const lines = allLines();
+            syncLine = lines[lines.indexOf(target) + 1] || null;
+            refreshSync(state);
+            lineRefs.get(currentLine())?.row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+        let unwatchAudio = null;
         const renderLyrics = () => {
             lyricsList.replaceChildren();
+            lineRefs.clear();
             const sectionDrag = { items: lyricsSections, draggedIndex: null };
             const sectionTypes = ["VERSE", "PRE-CHORUS", "CHORUS", "BRIDGE", "INSTRUMENTAL", "CODA"];
 
@@ -249,7 +347,6 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                     heading.add(new Option(section.title, section.title));
                 }
                 heading.value = sectionTypes.includes(selectedType) ? selectedType : section.title || "VERSE";
-                if (!section.title) section.title = heading.value;
                 heading.addEventListener("change", () => { section.title = heading.value; });
 
                 const sectionTimecode = document.createElement("input");
@@ -259,7 +356,6 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                 sectionTimecode.placeholder = "0:00";
                 sectionTimecode.inputMode = "text";
                 sectionTimecode.maxLength = 6;
-                sectionTimecode.pattern = "[0-9]{1,3}:[0-9]{2}";
                 sectionTimecode.setAttribute("aria-label", `Section ${sectionIndex + 1} timecode`);
                 sectionTimecode.addEventListener("input", () => {
                     const parts = sectionTimecode.value.replace(/[^\d:]/g, "").split(":");
@@ -288,24 +384,26 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                     lyricsList.children[sectionIndex]
                         ?.querySelector(".author_lyrics_line:last-child .author_lyrics_text")?.focus();
                 });
-                sectionActions.append(
-                    addLine,
-                    lyricsAction("Dupliquer la section", "fa-copy", () => {
+                const duplicateSection = lyricsAction("Dupliquer la section", "fa-copy", () => {
                         lyricsSections.splice(sectionIndex + 1, 0, {
                             ...section,
                             lines: section.lines.map(line => ({ ...line }))
                         });
                         renderLyrics();
-                    }),
-                    lyricsAction("Supprimer la section", "fa-trash", () => {
+                    });
+                const deleteSection = lyricsAction("Supprimer la section", "fa-trash", () => {
                         lyricsSections.splice(sectionIndex, 1);
                         renderLyrics();
-                    }),
-                    lyricsAction("Déplacer la section", "fa-grip-lines-vertical", () => {}, "author_lyrics_drag_handle")
-                );
+                    });
+                addLine.classList.add("author_lyrics_desktop_action");
+                duplicateSection.classList.add("author_lyrics_desktop_action");
+                deleteSection.classList.add("author_lyrics_desktop_action");
+                const sectionHandle = lyricsAction("Déplacer la section", "fa-grip-lines-vertical", () => {}, "author_lyrics_drag_handle");
+                sectionActions.append(addLine, duplicateSection, deleteSection, sectionHandle);
                 header.append(heading, sectionTimecode, sectionActions);
                 sectionElement.appendChild(header);
-                enableLyricsReordering(sectionElement, sectionDrag, sectionIndex, lyricsList, renderLyrics);
+                const moveSection = enableLyricsReordering(sectionElement, sectionDrag, sectionIndex, lyricsList, renderLyrics);
+                sectionHandle.before(lyricsMoreActions([addLine, duplicateSection, deleteSection], moveSection));
 
                 const lines = document.createElement("div");
                 lines.className = "author_lyrics_lines";
@@ -317,22 +415,21 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                     timecode.type = "text";
                     timecode.className = "author_lyrics_timecode";
                     timecode.value = line.timecode || "";
-                    timecode.placeholder = "0:00";
+                    timecode.placeholder = "0:00:000";
                     timecode.inputMode = "text";
-                    timecode.maxLength = 5;
-                    timecode.pattern = "[0-9]{1,2}:[0-9]{1,2}";
+                    timecode.maxLength = 9;
                     timecode.setAttribute("aria-label", `Section ${sectionIndex + 1}, ligne ${lineIndex + 1}, minutage`);
                     timecode.addEventListener("input", () => {
                         const parts = timecode.value.replace(/[^\d:]/g, "").split(":");
-                        const left = parts[0].slice(0, 2);
-                        const right = parts.slice(1).join("").slice(0, 2);
-                        const formatted = parts.length > 1 ? `${left}:${right}` : left;
+                        const formatted = [parts[0].slice(0, 2), parts[1]?.slice(0, 2), parts.slice(2).join("").slice(0, 3)]
+                            .slice(0, parts.length).join(":");
                         if (timecode.value !== formatted) {
                             const caret = formatted.length;
                             timecode.value = formatted;
                             timecode.setSelectionRange(caret, caret);
                         }
                         line.timecode = timecode.value;
+                        refreshSync();
                     });
                     const text = document.createElement("input");
                     text.type = "text";
@@ -350,47 +447,68 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                     explanation.hidden = true;
                     const lineControls = document.createElement("div");
                     lineControls.className = "author_lyrics_controls";
+                    const current = lyricsAction("Synchroniser sur cette ligne", "fa-location-crosshairs", () => {
+                        syncLine = line;
+                        refreshSync();
+                    }, "author_lyrics_current");
+                    current.setAttribute("aria-pressed", "false");
                     const info = lyricsAction("Modifier l’explication", "fa-circle-info", () => {
                         explanation.hidden = !explanation.hidden;
                         info.setAttribute("aria-expanded", String(!explanation.hidden));
                         if (!explanation.hidden) explanation.focus();
                     }, "author_lyrics_info");
                     info.setAttribute("aria-expanded", "false");
-                    lineControls.append(
-                        info,
-                        lyricsAction("Dupliquer la ligne", "fa-copy", () => {
+                    const duplicateLine = lyricsAction("Dupliquer la ligne", "fa-copy", () => {
                             section.lines.splice(lineIndex + 1, 0, { ...line });
                             renderLyrics();
-                        }),
-                        lyricsAction("Supprimer la ligne", "fa-trash", () => {
+                        });
+                    const deleteLine = lyricsAction("Supprimer la ligne", "fa-trash", () => {
                             section.lines.splice(lineIndex, 1);
                             renderLyrics();
-                        }),
-                        lyricsAction("Déplacer la ligne", "fa-grip-lines-vertical", () => {}, "author_lyrics_drag_handle")
-                    );
-                    row.append(timecode, text, lineControls, explanation);
-                    enableLyricsReordering(row, lineDrag, lineIndex, lines, renderLyrics);
+                        });
+                    [info, duplicateLine, deleteLine].forEach(button => button.classList.add("author_lyrics_desktop_action"));
+                    const lineHandle = lyricsAction("Déplacer la ligne", "fa-grip-lines-vertical", () => {}, "author_lyrics_drag_handle");
+                    lineControls.append(info, duplicateLine, deleteLine, lineHandle);
+                    const timeCell = document.createElement("div");
+                    timeCell.className = "author_lyrics_time";
+                    timeCell.append(current, timecode);
+                    row.append(timeCell, text, lineControls, explanation);
+                    lineRefs.set(line, { row, timecode, button: current });
+                    const moveLine = enableLyricsReordering(row, lineDrag, lineIndex, lines, renderLyrics);
+                    lineHandle.before(lyricsMoreActions([info, duplicateLine, deleteLine], moveLine));
                     lines.appendChild(row);
                 });
                 sectionElement.appendChild(lines);
                 lyricsList.appendChild(sectionElement);
             });
+            refreshSync();
         };
         addSection.addEventListener("click", () => {
             lyricsSections.push({ title: "VERSE", lines: [] });
             renderLyrics();
             lyricsList.lastElementChild?.querySelector(".author_lyrics_section_type")?.focus();
         });
-        lyricsToolbar.appendChild(addSection);
-        lyricsEditor.append(lyricsToolbar, lyricsList);
+        lyricsToolbar.append(syncStatus, syncButton, addSection);
+        lyricsEditor.append(lyricsHeader, lyricsList, lyricsToolbar);
+        lyricsEditor.addEventListener("close", () => {
+            unwatchAudio?.();
+            unwatchAudio = null;
+            if (audioUrl) page_audio_controls.mount(document.body);
+        });
         renderLyrics();
         const lyricsToggle = document.createElement("button");
         lyricsToggle.type = "button";
         lyricsToggle.className = "author_editor_text_button";
         lyricsToggle.textContent = metadata.lyrics ? "Modifier les paroles" : "Ajouter des paroles";
         lyricsToggle.addEventListener("click", () => {
-            lyricsEditor.hidden = !lyricsEditor.hidden;
-            if (!lyricsEditor.hidden) addSection.focus();
+            lyricsEditor.showModal();
+            if (audioUrl) {
+                page_audio_controls.load({ url: audioUrl, title: project.title || metadata.title || "Morceau", cover: metadata.thumbnail || null });
+                page_audio_controls.mount(lyricsEditor);
+            }
+            unwatchAudio?.();
+            unwatchAudio = page_audio_controls.watch(refreshSync);
+            closeLyrics.focus();
         });
         controls.append(lyricsToggle, lyricsEditor);
     }
@@ -422,6 +540,27 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     }
 
     editor.append(controls, infoFields);
+    const formSnapshot = () => JSON.stringify({
+        title: titleInput.input.value,
+        thumbnail: thumbnailInput.input.value,
+        description: description.input.value,
+        album: album.input.value,
+        albumOrder: albumOrder.input.value,
+        creationDate: creationDate.input.value,
+        releaseDate: releaseDate.input.value,
+        links: [...linksEditor.querySelectorAll(".author_editor_link_row")].map(row =>
+            [...row.querySelectorAll("input")].map(input => input.value)),
+        lyrics: lyricsSections
+    });
+    let savedSnapshot = formSnapshot();
+    const updateUnsaved = () => { unsaved.hidden = formSnapshot() === savedSnapshot; };
+    root.addEventListener("input", updateUnsaved);
+    root.addEventListener("change", updateUnsaved);
+    root.addEventListener("click", updateUnsaved);
+    root.addEventListener("drop", updateUnsaved);
+    root.addEventListener("keydown", event => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") updateUnsaved();
+    });
     editor.addEventListener("submit", async event => {
         event.preventDefault();
         save.disabled = true;
@@ -449,20 +588,29 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
             if (linkValues.length) nextMetadata.links = linkValues;
             else delete nextMetadata.links;
             if (lyricsSections) {
+                const normalizedSections = [];
                 for (const section of lyricsSections) {
                     if (section.timecode && !/^\d{1,3}:[0-5]\d$/.test(section.timecode.trim())) {
                         throw new Error("Les minutages des sections doivent utiliser le format 0:00.");
                     }
+                    const normalizedLines = [];
                     for (const line of section.lines) {
-                        if (line.timecode && !/^\d{1,2}:\d{1,2}$/.test(line.timecode.trim())) {
-                            throw new Error("Les minutages doivent utiliser le format 0:00.");
+                        const timecode = line.timecode.trim();
+                        const match = timecode.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,3}))?$/);
+                        if (timecode && (!match || Number(match[2]) > 59)) {
+                            throw new Error("Les minutages doivent utiliser le format 0:00:000.");
                         }
                         if (line.text.includes("]") || line.explanation.includes("]")) {
                             throw new Error("Les paroles et explications ne peuvent pas contenir le caractère ].");
                         }
+                        const normalized = match
+                            ? `${match[1]}:${match[2].padStart(2, "0")}${match[3] ? `:${match[3].padEnd(3, "0")}` : ""}`
+                            : "";
+                        normalizedLines.push({ ...line, timecode: normalized });
                     }
+                    normalizedSections.push({ ...section, lines: normalizedLines });
                 }
-                setOrDelete("lyrics", serializeLyrics(lyricsSections));
+                setOrDelete("lyrics", serializeLyrics(normalizedSections));
             }
 
             const dateValue = input => input.value ? new Date(input.value).toISOString() : null;
@@ -472,6 +620,8 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
                 release_date: dateValue(releaseDate.input),
                 metadata: nextMetadata
             });
+            savedSnapshot = formSnapshot();
+            updateUnsaved();
             status.textContent = "Projet enregistré.";
         } catch (error) {
             const fallback = "Impossible d’enregistrer le projet. Vérifiez les informations puis réessayez.";

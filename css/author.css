@@ -649,6 +649,7 @@
 
 .author_project_toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
     padding-bottom: .65rem;
@@ -656,6 +657,7 @@
 }
 
 .author_editor_status { min-height: 0; }
+.author_editor_unsaved { color: var(--fg-1); font-size: .85rem; }
 .author_editor_controls { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .author_editor_text_button {
@@ -681,9 +683,44 @@
 
 .author_editor_info_fields > label:first-child { grid-column: 1 / -1; }
 
-.author_lyrics_editor { display: flex; flex: 1 0 100%; flex-direction: column; gap: .75rem; }
-.author_lyrics_toolbar { display: flex; justify-content: flex-end; }
-.author_lyrics_sections { display: flex; flex-direction: column; gap: .75rem; }
+.author_lyrics_editor {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--bg-1);
+    color: var(--fg-1);
+}
+.author_lyrics_editor[open] { display: flex; flex-direction: column; }
+.author_lyrics_editor:not([open]) { display: none; }
+.author_lyrics_header,
+.author_lyrics_toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .8rem 1rem;
+    background: var(--bg-1);
+}
+.author_lyrics_header { border-bottom: 1px solid var(--bg-3); }
+.author_lyrics_header h2 { margin: 0; font-size: 1.15rem; }
+.author_lyrics_toolbar { justify-content: flex-end; border-top: 1px solid var(--bg-3); flex-wrap: wrap; }
+.author_lyrics_sync_status { margin-right: auto; font-size: .85rem; opacity: .7; }
+.author_lyrics_sync_status:empty { display: none; }
+.author_lyrics_sync:disabled { opacity: .5; cursor: not-allowed; }
+.author_lyrics_current[aria-pressed="true"] { color: var(--fg-1); border-color: var(--fg-1); }
+.author_lyrics_current[aria-pressed="false"] { opacity: .45; }
+.author_lyrics_line.is_sync_target { background: var(--bg-2); }
+.author_lyrics_editor .page_audio_controls { position: relative; flex: 0 0 auto; width: 100%; box-shadow: none; }
+.author_lyrics_sections { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: .75rem; overflow-y: auto; padding: 1rem; }
 .author_lyrics_section {
     display: flex;
     flex-direction: column;
@@ -691,7 +728,7 @@
     padding: .8rem;
     border: 1px solid var(--bg-3);
     border-radius: calc(var(--space) * var(--border-radius) / 2);
-    background: var(--bg-2);
+/*     background: var(--bg-2); */
     transition: border-color 140ms ease, opacity 140ms ease, background 140ms ease;
 }
 .author_lyrics_section_header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -713,13 +750,12 @@
     background: var(--bg-1);
     color: var(--fg-1);
     text-align: center;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
+    font: var(--font-mono) !important;
 }
 .author_lyrics_lines { display: flex; flex-direction: column; gap: .35rem; }
 .author_lyrics_line {
     display: grid;
-    grid-template-columns: 4.5em minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: .35rem;
     padding: .2rem 0;
@@ -737,9 +773,51 @@
     font: inherit;
 }
 .author_lyrics_timecode { text-align: center; font-variant-numeric: tabular-nums; }
+.author_lyrics_time { display: flex; align-items: center; gap: .15rem; }
+.author_lyrics_line .author_lyrics_time .author_lyrics_timecode { width: 6.5em; }
 .author_lyrics_explanation { grid-column: 2 / -1; min-height: 4em; resize: vertical; }
 .author_lyrics_controls { display: inline-flex; align-items: center; gap: .15rem; }
 .author_lyrics_action { width: 2.25rem; height: 2.25rem; padding: 0; }
+.author_lyrics_more { display: none; position: relative; }
+.author_lyrics_more summary {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .35rem;
+    cursor: pointer;
+    font-size: 1.4rem;
+    list-style: none;
+}
+.author_lyrics_more summary::-webkit-details-marker { display: none; }
+.author_lyrics_more[open] summary,
+.author_lyrics_more summary:hover { background: var(--bg-3); }
+.author_lyrics_more_list {
+    position: absolute;
+    z-index: 5;
+    top: 100%;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 13rem;
+    padding: .3rem;
+    border: 1px solid var(--bg-4);
+    border-radius: .35rem;
+    background: var(--bg-1);
+    box-shadow: 0 2px 12px #0005;
+}
+.author_lyrics_more_list button {
+    border: 0;
+    border-radius: .25rem;
+    padding: .55rem;
+    background: transparent;
+    color: var(--fg-1);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+.author_lyrics_more_list button:hover,
+.author_lyrics_more_list button:focus-visible { background: var(--bg-3); }
 .author_lyrics_controls .author_lyrics_add_line {
     width: 1.8rem;
     height: 1.8rem;
@@ -830,5 +908,15 @@
     .author_editor_info_fields { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
     .author_editor_info_fields > label:first-child { grid-column: auto; }
     .author_editor_link_row { grid-template-columns: minmax(0, 1fr); }
-    .author_lyrics_line { grid-template-columns: 3.75em minmax(0, 1fr) auto; }
+    .author_lyrics_sections { padding: .5rem; }
+    .author_lyrics_section { padding: .5rem; }
+    .author_lyrics_line { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .author_lyrics_line .author_lyrics_time .author_lyrics_timecode { width: 5.6rem; padding-inline: .2rem; font-size: .85rem; }
+    .author_lyrics_action,
+    .author_lyrics_more summary { width: 2rem; height: 2rem; }
+    .author_lyrics_section_header { flex-wrap: nowrap; }
+    .author_lyrics_section_type { flex: 1 1 auto; }
+    .author_lyrics_section_timecode { flex: 0 0 3.25rem; width: 3.25rem; padding: .35rem .15rem; }
+    .author_lyrics_desktop_action { display: none !important; }
+    .author_lyrics_more { display: block; }
 }

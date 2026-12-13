@@ -1,5 +1,6 @@
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 import { createAuthorAvatar } from "/js/AuthorProfile.js";
+import { createCreditsSection } from "/js/Credits.js";
 
 export class Book {
     constructor(project = {}) {
@@ -55,6 +56,8 @@ export class Book {
         wrapper.append(image, content);
         book.appendChild(wrapper);
         section.appendChild(book);
+        const credits = createCreditsSection(this.data, this.authorProfiles());
+        if (credits) section.appendChild(credits);
         this.book_element = section;
         document.querySelector("header")?.after(section);
         return section;

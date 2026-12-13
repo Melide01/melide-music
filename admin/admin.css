@@ -158,6 +158,10 @@ header.admin #api_token { width: min(20em, 42vw); }
 .admin_author_option { display: grid; grid-template-columns: auto minmax(6em, 1fr) minmax(7em, .7fr) minmax(8em, 1fr); align-items: center; gap: .5em; font-size: .85em; }
 .admin_author_option input { width: auto; }
 .admin_author_option input.admin_author_collaborator_type { width: 100%; }
+.admin_audio_browser { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.admin_audio_browser[hidden] { display: none; }
+.admin_audio_files { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; width: 100%; max-height: 15rem; overflow-y: auto; }
+.admin_audio_files button { text-align: left; overflow-wrap: anywhere; }
 .admin_dynamic_list { display: flex; flex-direction: column; gap: calc(var(--space) * var(--gap) * 2); }
 .admin_dynamic_row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: calc(var(--space) * var(--gap)); }
 .admin_link_row { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; }

@@ -2,6 +2,7 @@ import { Hero } from "/js/Hero.js";
 import { SuperPage } from "/js/SuperPage.js";
 import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
 import { createAuthorAvatar } from "/js/AuthorProfile.js";
+import { createCreditsSection } from "/js/Credits.js";
 
 export class VideoGame {
     constructor(project = {}) {
@@ -69,6 +70,8 @@ export class VideoGame {
         details.append(title, description, this.createAuthorDisplay(), this.createLinkDisplay());
         content.appendChild(details); game.appendChild(content);
         section.appendChild(game);
+        const credits = createCreditsSection(this.data, this.authorProfiles());
+        if (credits) section.appendChild(credits);
 
         if (this.metadata.hero && typeof this.metadata.hero === "object") {
             const heroData = this.metadata.hero;

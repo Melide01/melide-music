@@ -17,8 +17,8 @@ export function parseLyrics(value) {
             continue;
         }
 
-        const timed = line.match(/^\{(\d+):([0-5]\d)\}\s*/);
-        const timecode = timed ? timed[1] + ":" + timed[2] : "";
+        const timed = line.match(/^\{(\d+):([0-5]\d)(?::(\d{1,3}))?\}\s*/);
+        const timecode = timed ? `${timed[1]}:${timed[2]}${timed[3] ? `:${timed[3]}` : ""}` : "";
         const content = timed ? line.slice(timed[0].length) : line;
         const explanationMatch = content.match(/\s+\[([^\]]*)\]\s*$/);
         const lyric = explanationMatch ? content.slice(0, explanationMatch.index).trimEnd() : content;
