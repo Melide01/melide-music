@@ -2,6 +2,7 @@ import { Track } from "/js/Track.js";
 import { Book } from "/js/Book.js";
 import { VideoGame } from "/js/Game.js";
 import { Merch } from "/js/Merch.js";
+import { projectReleaseTime } from "/js/ReleaseCountdown.js";
 
 export class ProjectContainer {
     constructor(container, datas = [], options = {}) {
@@ -20,6 +21,8 @@ export class ProjectContainer {
         this.contextControls = null;
         this.controls = null;
         this.pagination = null;
+        this.upcomingTagTimer = null;
+        this.upcomingTags = [];
     }
 
     readUrlState() {
@@ -47,6 +50,7 @@ export class ProjectContainer {
     create() {
         if (!this.container) return null;
 
+        this.clearUpcomingTags();
         this.readUrlState();
         this.renderers.forEach(renderer => renderer.unload?.());
         this.renderers = [];
@@ -404,6 +408,7 @@ export class ProjectContainer {
 
     reload() {
         if (!this.container) return null;
+        this.clearUpcomingTags();
         this.filteredDatas = this.groupAlbums(this.prepareDatas());
         const pageCount = Math.max(1, Math.ceil(this.filteredDatas.length / this.projectsPerPage));
         this.position = Math.min(Math.max(1, this.position), pageCount);
@@ -417,10 +422,48 @@ export class ProjectContainer {
             const renderer = this.createRenderer(project);
             if (!renderer) return;
             this.renderers.push(renderer);
-            this.container.insertBefore(renderer.create(), this.pagination);
+            const card = renderer.create();
+            const type = String(project?.type || "").toLowerCase();
+            const releaseAt = projectReleaseTime(project);
+            if (!["merch", "merchandise"].includes(type) && releaseAt > Date.now()) {
+                const content = card.querySelector(":scope > .ver");
+                if (content) {
+                    const tag = document.createElement("p");
+                    tag.className = "project_list_upcoming";
+                    tag.textContent = "PROCHAINEMENT";
+                    content.prepend(tag);
+                    this.upcomingTags.push({ tag, releaseAt });
+                }
+            }
+            this.container.insertBefore(card, this.pagination);
         });
+        this.updateUpcomingTags();
         this.renderPagination(pageCount);
         return this.container;
+    }
+
+    clearUpcomingTags() {
+        window.clearTimeout(this.upcomingTagTimer);
+        this.upcomingTagTimer = null;
+        this.upcomingTags = [];
+    }
+
+    updateUpcomingTags() {
+        const now = Date.now();
+        this.upcomingTags = this.upcomingTags.filter(({ tag, releaseAt }) => {
+            if (!tag.isConnected) return false;
+            if (releaseAt <= now) {
+                tag.remove();
+                return false;
+            }
+            return true;
+        });
+        if (this.upcomingTags.length) {
+            const nextRelease = Math.min(...this.upcomingTags.map(({ releaseAt }) => releaseAt));
+            this.upcomingTagTimer = window.setTimeout(() => this.updateUpcomingTags(), Math.min(nextRelease - now, 2147483647));
+        } else {
+            this.upcomingTagTimer = null;
+        }
     }
 
     renderPagination(pageCount) {

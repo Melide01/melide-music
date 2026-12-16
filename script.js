@@ -10,6 +10,7 @@ import { initializeCustomIcons } from '/js/Icons.js';
 import { Modal } from '/js/Modal.js';
 import { orderStatusLabel } from '/js/Utils.js';
 import { applyAuthorStyle, authorFonts } from '/js/AuthorProfile.js';
+import { createReleaseCountdown } from '/js/ReleaseCountdown.js';
 
 const API_URL = "https://api.melide.music";
 
@@ -44,6 +45,7 @@ let viewRequestId = 0;
 let cartAddInProgress = false;
 let authorBindingInProgress = false;
 let linkedAuthors = [];
+let homeCountdown = null;
 
 function relativeLuminance(channels) {
     const linear = channels.map(value => {
@@ -365,8 +367,131 @@ document.addEventListener('DOMContentLoaded', async () => {
         await showMerch(false);
     } else if (hasProjectRoute() || params.has("search")) {
         await showProjects(false);
+    } else {
+        void loadFeaturedProject();
     }
 });
+
+async function loadFeaturedProject() {
+    const section = homeElement?.querySelector(".home_featured");
+    if (!section) return;
+    try {
+        const authorsRequest = fetch(`${API_URL}/public/authors`, { cache: "no-store" })
+            .then(async response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const authors = await response.json();
+                if (!Array.isArray(authors)) throw new Error("Réponse invalide du serveur.");
+                return authors;
+            })
+            .catch(error => {
+                console.error("Impossible de charger les auteurs du projet à la une.", error);
+                return null;
+            });
+        const [response, authors] = await Promise.all([
+            fetch(`${API_URL}/public/projects`, { cache: "no-store" }),
+            authorsRequest
+        ]);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const projects = await response.json();
+        if (!Array.isArray(projects)) throw new Error("Réponse invalide du serveur.");
+        if (!section.isConnected) return;
+        const datedProjects = projects.filter(project =>
+            project.state === "published" && project.release_date &&
+            Number.isFinite(new Date(project.release_date).getTime())
+        ).sort((a, b) => new Date(a.release_date) - new Date(b.release_date));
+        const renderers = new ProjectContainer(null, datedProjects);
+
+        const render = () => {
+            if (!section.isConnected) return;
+            const now = Date.now();
+            const upcoming = datedProjects.find(project => new Date(project.release_date).getTime() > now);
+            const project = upcoming || [...datedProjects].reverse().find(item => new Date(item.release_date).getTime() <= now);
+            if (!project) {
+                section.replaceChildren();
+                section.hidden = true;
+                return;
+            }
+            const card = document.createElement("div");
+            card.className = "home_featured_card";
+            const url = new URL("/", window.location.origin);
+            url.searchParams.set("project", String(project.id));
+            const projectTitle = project.title || project.metadata?.title || "Projet sans titre";
+            const cover = document.createElement("a");
+            cover.className = "home_featured_cover";
+            cover.href = url.href;
+            cover.setAttribute("aria-label", `Voir le projet ${projectTitle}`);
+            const image = document.createElement("img");
+            image.src = project.metadata?.thumbnail || "/assets/placeholder.webp";
+            image.alt = "";
+            image.loading = "lazy";
+            cover.appendChild(image);
+            const details = document.createElement("div");
+            details.className = "home_featured_details";
+            const kicker = document.createElement("p");
+            kicker.className = "home_kicker";
+            kicker.textContent = upcoming ? "BIENTÔT" : "DERNIÈRE SORTIE";
+            const title = document.createElement("h2");
+            const titleLink = document.createElement("a");
+            titleLink.href = url.href;
+            titleLink.textContent = projectTitle;
+            title.appendChild(titleLink);
+            details.append(kicker, title);
+            const authorIds = Array.isArray(project.authors) ? project.authors : [];
+            if (authorIds.length) {
+                const authorList = document.createElement("div");
+                authorList.className = "home_featured_authors";
+                authorIds.forEach(id => {
+                    if (project.authorRoles?.[id] && project.authorRoles[id] !== "main") return;
+                    const author = authors?.find(item => String(item.id) === String(id));
+                    if (!author) {
+                        const missing = document.createElement("span");
+                        missing.textContent = "Auteur indisponible";
+                        authorList.appendChild(missing);
+                        return;
+                    }
+                    const link = document.createElement("a");
+                    link.href = `?author=${encodeURIComponent(author.slug || author.id)}`;
+                    const avatar = document.createElement("img");
+                    avatar.src = author.thumbnail || "/assets/mld_logo_all_white.png";
+                    avatar.alt = "";
+                    const name = document.createElement("span");
+                    name.textContent = author.name || "Auteur";
+                    link.append(avatar, name);
+                    authorList.appendChild(link);
+                });
+                if (authorList.childElementCount) details.appendChild(authorList);
+            }
+            if (upcoming) {
+                homeCountdown = createReleaseCountdown(project, render);
+                if (!homeCountdown) {
+                    render();
+                    return;
+                }
+                homeCountdown.element.querySelector(".progression_bar")?.classList.add("progress_bar", "fancy");
+                details.appendChild(homeCountdown.element);
+            } else {
+                homeCountdown = null;
+                const date = document.createElement("p");
+                date.textContent = `Sorti le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(project.release_date))}`;
+                details.appendChild(date);
+            }
+            const actions = renderers.createRenderer(project)?.createLinkDisplay?.();
+            if (actions?.childElementCount) {
+                actions.className = "home_featured_links call_action";
+                details.appendChild(actions);
+            }
+            card.append(cover, details);
+            section.replaceChildren(card);
+            section.hidden = false;
+        };
+        render();
+    } catch (error) {
+        console.error("Impossible de charger le projet à la une.", error);
+        if (!section.isConnected) return;
+        section.textContent = "Impossible de charger le projet à la une.";
+        section.hidden = false;
+    }
+}
 
 async function ensureProjectContainer() {
     if (projectsLoading) return projectsLoading;
@@ -1493,6 +1618,8 @@ async function showMerch(addHistory = true) {
     setDocumentTitle("Boutique");
     activeRenderer?.unload?.();
     activeRenderer = null;
+    projectContainer?.clearUpcomingTags();
+    merchContainer?.clearUpcomingTags();
     projectContainer?.renderers.forEach(renderer => renderer.unload?.());
     cartPage?.remove();
     cartPage = null;
@@ -1754,9 +1881,12 @@ function showHome(addHistory = true) {
     cartPage?.remove();
     cartPage = null;
     pages.unload();
+    homeCountdown?.destroy();
+    homeCountdown = null;
     if (homeElement) homeElement.innerHTML = homeContent;
     projectContainerElement.classList.add("closed");
     homeElement?.classList.remove("closed");
+    void loadFeaturedProject();
 }
 
 async function showCartPage(addHistory = true, message = "") {
@@ -2112,6 +2242,14 @@ function showProject(renderer, addHistory = true, fromSearch = false, authorized
     projectContainerElement.classList.add("closed");
     const root = renderer.load("", fromSearch ? projectContainerElement : null);
     const isMerch = renderer.type === "merch" || renderer.type === "merchandise";
+    if (root && !isMerch && renderer.releaseCountdown) {
+        const tag = document.createElement("span");
+        tag.className = "project_upcoming_tag";
+        tag.textContent = "PROCHAINEMENT";
+        renderer.releaseCountdown.element.addEventListener("release", () => tag.remove(), { once: true });
+        const navigation = root.querySelector(".nav.back");
+        root.insertBefore(tag, navigation ? navigation.nextSibling : root.firstChild);
+    }
     if (root && !isMerch) void loadAuthorProjectEditor(renderer, root, requestId, authorizedProject, editorStatus);
 }
 
@@ -2163,8 +2301,8 @@ async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProj
             const updatedRenderer = container.createRenderer(result);
             showProject(updatedRenderer, false, new URLSearchParams(window.location.search).get("from") !== "author", result, "Projet enregistré.");
         }, editorStatus);
-        const navigation = root.querySelector(".nav.back");
-        root.insertBefore(editor, navigation?.nextSibling || root.firstChild);
+        const preceding = root.querySelector(".project_upcoming_tag") || root.querySelector(".nav.back");
+        root.insertBefore(editor, preceding ? preceding.nextSibling : root.firstChild);
         const workspace = createProjectWorkspace(`${API_URL}/user/project/${encodeURIComponent(project.id)}/workspace`);
         root.appendChild(workspace);
         void workspace.load();

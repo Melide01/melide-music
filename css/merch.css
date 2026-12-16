@@ -102,7 +102,8 @@
 .home_hero,
 .home_intro,
 .home_quote,
-.home_projects {
+.home_projects,
+.home_featured_card {
     position: relative;
     overflow: hidden;
     border-radius: calc(var(--space) * var(--border-radius));
@@ -178,7 +179,8 @@
 
 .home_intro > div,
 .home_quote > div,
-.home_projects > div {
+.home_projects > div,
+.home_featured_details {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -188,12 +190,44 @@
 
 .home_intro h2,
 .home_quote h2,
-.home_projects h2 {
+.home_projects h2,
+.home_featured_card h2 {
     margin: 0;
     color: var(--fg-2);
     font-family: var(--font-heading);
     font-size: clamp(1.8em, 5vw, 3em);
 }
+
+.home_featured_card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--space) * var(--gap) * 4);
+}
+#home > .home_featured > .home_featured_card { opacity: 1; animation: none; }
+.home_featured_cover {
+    width: min(80%, 16rem);
+    flex-shrink: 0;
+}
+.home_featured_cover img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: calc(var(--space) * var(--border-radius));
+}
+.home_featured_details { width: 100%; min-width: 0; }
+.home_featured_card h2 { overflow-wrap: anywhere; }
+.home_featured_authors,
+.home_featured_links { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1em; }
+.home_featured_links { flex-direction: row; }
+.home_featured_authors a { display: inline-flex; align-items: center; gap: .4rem; color: var(--fg-3); }
+.home_featured_authors img { width: 2rem; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+.home_featured_links > a,
+.home_featured_links > button { display: inline-flex; align-items: center; gap: .4rem; }
+.home_featured_links.call_action > a > p { display: block; }
+.home_featured_card a:focus-visible,
+.home_featured_card button:focus-visible { outline: 2px solid var(--fg-2); outline-offset: 3px; }
 
 .home_projects {
     min-height: 24em;
@@ -741,6 +775,10 @@
     .home_quote {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .home_featured_card { flex-direction: row; }
+    .home_featured_cover { width: min(40%, 16rem); }
+    .home_featured_details { flex: 1; }
 
     .home_quote > img {
         grid-column: 2;

@@ -1,5 +1,6 @@
 import { Metadata } from "/js/Metadata.js";
-import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
+import { isShopLink } from "/js/Utils.js";
+import { createReleaseCountdown } from "/js/ReleaseCountdown.js";
 import { parseLyrics } from "/js/Lyrics.js";
 import { Modal } from "/js/Modal.js";
 import { applyAuthorStyle, createAuthorAvatar } from "/js/AuthorProfile.js";
@@ -47,7 +48,7 @@ export class Track {
             authors: this.authors,
             links: this.links
         });
-        this.releaseTimer = null;
+        this.releaseCountdown = null;
         this.waveformAbort = null;
     }
 
@@ -105,13 +106,12 @@ export class Track {
 
         const content = document.createElement("div");
         content.className = "ver";
-        const release = this.createReleaseDisplay();
-        if (release) content.appendChild(release.element);
-
         const title = document.createElement("h2");
         title.textContent = this.title;
         content.appendChild(title);
         content.appendChild(this.createAuthorDisplay());
+        this.releaseCountdown = createReleaseCountdown(this.data);
+        if (this.releaseCountdown) content.appendChild(this.releaseCountdown.element);
         content.appendChild(this.createLinkDisplay());
 
         wrapper.append(image, content);
@@ -394,39 +394,6 @@ export class Track {
         panel.replaceChildren(list);
     }
 
-    createReleaseDisplay() {
-        const releasedAt = new Date(this.released_date).getTime();
-        if (!Number.isFinite(releasedAt) || releasedAt <= Date.now()) return null;
-
-        const row = document.createElement("div");
-        row.className = "hor align fill";
-        const progress = document.createElement("div");
-        progress.className = "progress";
-        const remaining = document.createElement("span");
-        remaining.className = "except";
-        row.append(progress, remaining);
-
-        const creationAt = new Date(this.creation_date).getTime();
-        const update = () => {
-            const time = getRemainingTime(this.released_date);
-            if (!time) {
-                row.remove();
-                this.releaseTimer = null;
-                return;
-            }
-
-            const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now();
-            const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0;
-            const percentage = Math.max(0, Math.min(100, (elapsed / total) * 100));
-            progress.style.setProperty("--progress", `${percentage}%`);
-            remaining.textContent = formatRemainingTime(time);
-            this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000));
-        };
-
-        update();
-        return { element: row };
-    }
-
     createAuthorDisplay() {
         const display = document.createElement("div");
         display.className = "hor pfp_display";
@@ -499,8 +466,8 @@ export class Track {
         this.lyricsUnwatch = null;
         this.waveformAbort?.abort();
         this.waveformAbort = null;
-        if (this.releaseTimer) window.clearTimeout(this.releaseTimer);
-        this.releaseTimer = null;
+        this.releaseCountdown?.destroy();
+        this.releaseCountdown = null;
         if (this.metadata) this.metadata.unload();
         if (this.track_element) this.track_element.remove();
         this.track_element = null;

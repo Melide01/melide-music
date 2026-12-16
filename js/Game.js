@@ -1,6 +1,7 @@
 import { Hero } from "/js/Hero.js";
 import { SuperPage } from "/js/SuperPage.js";
-import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
+import { isShopLink } from "/js/Utils.js";
+import { createReleaseCountdown } from "/js/ReleaseCountdown.js";
 import { createAuthorAvatar } from "/js/AuthorProfile.js";
 import { createCreditsSection } from "/js/Credits.js";
 
@@ -20,7 +21,7 @@ export class VideoGame {
         this.element = null;
         this.hero = null;
         this.page = null;
-        this.releaseTimer = null;
+        this.releaseCountdown = null;
     }
 
     normalizeLinks(links) {
@@ -64,10 +65,12 @@ export class VideoGame {
 
         const heroContainer = document.createElement("div"); heroContainer.className = "game_hero_container"; game.appendChild(heroContainer);
         
-        const release = this.createReleaseDisplay(); if (release) details.appendChild(release);
         const title = document.createElement("h2"); title.textContent = this.title;
         const description = document.createElement("span"); description.textContent = this.description;
-        details.append(title, description, this.createAuthorDisplay(), this.createLinkDisplay());
+        details.append(title, description, this.createAuthorDisplay());
+        this.releaseCountdown = createReleaseCountdown(this.data);
+        if (this.releaseCountdown) details.appendChild(this.releaseCountdown.element);
+        details.appendChild(this.createLinkDisplay());
         content.appendChild(details); game.appendChild(content);
         section.appendChild(game);
         const credits = createCreditsSection(this.data, this.authorProfiles());
@@ -90,15 +93,6 @@ export class VideoGame {
         return section;
     }
 
-    createReleaseDisplay() {
-        const releasedAt = new Date(this.released_date).getTime(); if (!Number.isFinite(releasedAt) || releasedAt <= Date.now()) return null;
-        const row = document.createElement("div"); row.className = "hor align fill";
-        const progress = document.createElement("div"); progress.className = "progress"; const remaining = document.createElement("span"); remaining.className = "except"; row.append(progress, remaining);
-        const creationAt = new Date(this.creation_date).getTime();
-        const update = () => { const time = getRemainingTime(this.released_date); if (!time) { row.remove(); this.releaseTimer = null; return; } const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now(); const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0; progress.style.setProperty("--progress", `${Math.max(0, Math.min(100, elapsed / total * 100))}%`); remaining.textContent = formatRemainingTime(time); this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000)); };
-        update(); return row;
-    }
-
     createNavigation() { const button = document.createElement("button"); button.className = "nav back"; button.type = "button"; button.textContent = "Retour"; button.addEventListener("click", () => button.dispatchEvent(new CustomEvent("project:back", { bubbles: true, detail: { renderer: this } }))); return button; }
 
     createAuthorDisplay() { const display = document.createElement("div"); display.className = "hor pfp_display"; this.authorProfiles().forEach(author => display.appendChild(createAuthorAvatar(author))); return display; }
@@ -116,7 +110,7 @@ export class VideoGame {
         return { icon: "fa-solid fa-arrow-up-right-from-square", label: "" };
     }
 
-    unload() { if (this.releaseTimer) window.clearTimeout(this.releaseTimer); this.releaseTimer = null; if (this.hero) this.hero.unload(); if (this.page) this.page.unload(); if (this.element) this.element.remove(); this.hero = null; this.page = null; this.element = null; }
+    unload() { this.releaseCountdown?.destroy(); this.releaseCountdown = null; if (this.hero) this.hero.unload(); if (this.page) this.page.unload(); if (this.element) this.element.remove(); this.hero = null; this.page = null; this.element = null; }
 }
 
 export { VideoGame as Game };

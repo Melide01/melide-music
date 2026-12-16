@@ -126,7 +126,7 @@
 @media (prefers-color-scheme: light) {
     .home_hero * { color: var(--bg-1) !important; border-color: var(--bg-2) !important; }
     .home_projects > img { filter: invert(1) hue-rotate(100deg) !important; }
-    .home_page img:not(.home_logo) { filter: invert(1) hue-rotate(180deg); }
+    .home_page img:not(.home_logo):not(.home_featured_card img) { filter: invert(1) hue-rotate(180deg); }
 }
 
 @media (prefers-color-scheme: dark) {

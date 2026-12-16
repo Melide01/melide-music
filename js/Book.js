@@ -1,4 +1,5 @@
-import { getRemainingTime, formatRemainingTime, isShopLink } from "/js/Utils.js";
+import { isShopLink } from "/js/Utils.js";
+import { createReleaseCountdown } from "/js/ReleaseCountdown.js";
 import { createAuthorAvatar } from "/js/AuthorProfile.js";
 import { createCreditsSection } from "/js/Credits.js";
 
@@ -18,7 +19,7 @@ export class Book {
         this.links = this.normalizeLinks(this.metadataData.links);
         this.book_card = null;
         this.book_element = null;
-        this.releaseTimer = null;
+        this.releaseCountdown = null;
     }
 
     normalizeLinks(links) {
@@ -49,10 +50,12 @@ export class Book {
         const wrapper = document.createElement("div"); wrapper.className = "ver";
         const image = document.createElement("img"); image.src = this.thumbnail; image.alt = this.title;
         const content = document.createElement("div"); content.className = "ver";
-        const release = this.createReleaseDisplay(); if (release) content.appendChild(release);
         const title = document.createElement("h2"); title.textContent = this.title;
         const description = document.createElement("span"); description.textContent = this.description;
-        content.append(title, this.createAuthorDisplay(), description, this.createLinkDisplay());
+        content.append(title, this.createAuthorDisplay(), description);
+        this.releaseCountdown = createReleaseCountdown(this.data);
+        if (this.releaseCountdown) content.appendChild(this.releaseCountdown.element);
+        content.appendChild(this.createLinkDisplay());
         wrapper.append(image, content);
         book.appendChild(wrapper);
         section.appendChild(book);
@@ -61,26 +64,6 @@ export class Book {
         this.book_element = section;
         document.querySelector("header")?.after(section);
         return section;
-    }
-
-    createReleaseDisplay() {
-        const releasedAt = new Date(this.released_date).getTime();
-        if (!Number.isFinite(releasedAt) || releasedAt <= Date.now()) return null;
-        const row = document.createElement("div"); row.className = "hor align fill";
-        const progress = document.createElement("div"); progress.className = "progress";
-        const remaining = document.createElement("span"); remaining.className = "except"; row.append(progress, remaining);
-        const creationAt = new Date(this.creation_date).getTime();
-        const update = () => {
-            const time = getRemainingTime(this.released_date);
-            if (!time) { row.remove(); this.releaseTimer = null; return; }
-            const total = Number.isFinite(creationAt) && releasedAt > creationAt ? releasedAt - creationAt : releasedAt - Date.now();
-            const elapsed = Number.isFinite(creationAt) ? Date.now() - creationAt : 0;
-            progress.style.setProperty("--progress", `${Math.max(0, Math.min(100, elapsed / total * 100))}%`);
-            remaining.textContent = formatRemainingTime(time);
-            this.releaseTimer = window.setTimeout(update, Math.min(time.milliseconds, 60000));
-        };
-        update();
-        return row;
     }
 
     createNavigation() { const button = document.createElement("button"); button.className = "nav back"; button.type = "button"; button.textContent = "Retour"; button.addEventListener("click", () => button.dispatchEvent(new CustomEvent("project:back", { bubbles: true, detail: { renderer: this } }))); return button; }
@@ -122,8 +105,8 @@ export class Book {
     }
 
     unload() {
-        if (this.releaseTimer) window.clearTimeout(this.releaseTimer);
-        this.releaseTimer = null;
+        this.releaseCountdown?.destroy();
+        this.releaseCountdown = null;
         if (this.book_element) this.book_element.remove();
         this.book_element = null;
     }
