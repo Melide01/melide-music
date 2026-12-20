@@ -108,16 +108,23 @@ export class Track {
         content.className = "ver";
         const title = document.createElement("h2");
         title.textContent = this.title;
-        content.appendChild(title);
-        content.appendChild(this.createAuthorDisplay());
+        const authors = this.createAuthorDisplay();
+        const audioUrl = this.audioUrl();
+        const headingContent = document.createElement("div");
+        headingContent.className = "ver track_heading_content";
+        const heading = document.createElement("div");
+        heading.className = "hor track_heading";
         this.releaseCountdown = createReleaseCountdown(this.data);
-        if (this.releaseCountdown) content.appendChild(this.releaseCountdown.element);
+        if (this.releaseCountdown) headingContent.appendChild(this.releaseCountdown.element);
+        headingContent.append(title, authors);
+        if (audioUrl) heading.appendChild(this.createAudioPlayButton(audioUrl));
+        heading.appendChild(headingContent);
+        content.appendChild(heading);
         content.appendChild(this.createLinkDisplay());
 
         wrapper.append(image, content);
         track.appendChild(wrapper);
         section.appendChild(track);
-        const audioUrl = this.audioUrl();
         if (audioUrl) {
             const waveform = document.createElement("div");
             waveform.className = "track_waveform";
@@ -403,23 +410,25 @@ export class Track {
         return display;
     }
 
+    createAudioPlayButton(audioUrl) {
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "track_audio_play";
+        play.setAttribute("aria-label", "Écouter");
+        play.title = "Écouter";
+        const icon = document.createElement("i");
+        icon.className = "fa-solid fa-play";
+        icon.setAttribute("aria-hidden", "true");
+        play.appendChild(icon);
+        play.addEventListener("click", () => {
+            void page_audio_controls.play({ url: audioUrl, title: this.title, cover: this.metadataData.thumbnail || null });
+        });
+        return play;
+    }
+
     createLinkDisplay() {
         const actions = document.createElement("div");
-        actions.className = "ver call_action align";
-        const audioUrl = this.audioUrl();
-        if (audioUrl) {
-            const play = document.createElement("button");
-            play.type = "button";
-            play.className = "track_audio_play";
-            play.setAttribute("aria-label", "Écouter");
-            play.title = "Écouter";
-            const icon = document.createElement("i");
-            icon.className = "fa-solid fa-play";
-            icon.setAttribute("aria-hidden", "true");
-            play.appendChild(icon);
-            play.addEventListener("click", () => { void page_audio_controls.play({ url: audioUrl, title: this.title, cover: this.metadataData.thumbnail || null }); });
-            actions.appendChild(play);
-        }
+        actions.className = "call_action project_links";
         this.links.forEach(link => {
             const shop = isShopLink(link.url);
             const service = this.linkService(link.url);
@@ -442,6 +451,7 @@ export class Track {
     linkService(url) {
         if (/youtube\.com|youtu\.be/i.test(url)) return { icon: "fa-brands fa-youtube", label: "YouTube" };
         if (/spotify\.com/i.test(url)) return { icon: "fa-brands fa-spotify", label: "Spotify" };
+        if (/^https?:\/\/(?:[^./]+\.)*music\.apple\.com(?=[:/?#]|$)/i.test(url)) return { icon: "fa-brands fa-apple", label: "Apple Music" };
         if (/deezer\.com/i.test(url)) return { icon: "fa-brands fa-deezer", label: "Deezer" };
         if (/soundcloud\.com/i.test(url)) return { icon: "fa-brands fa-soundcloud", label: "SoundCloud" };
         return { icon: "fa-solid fa-arrow-up-right-from-square", label: "" };
@@ -462,6 +472,8 @@ export class Track {
     }
 
     unload() {
+        this.editorCleanup?.();
+        this.editorCleanup = null;
         this.lyricsUnwatch?.();
         this.lyricsUnwatch = null;
         this.waveformAbort?.abort();
@@ -559,7 +571,7 @@ export class Track {
             });
             pfpDisplay.append(...pfps);
         };
-        
+
         parent_element.appendChild(metadata);
         this.track_card = parent_element;
         parent_element.addEventListener("click", () => {

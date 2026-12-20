@@ -435,8 +435,19 @@ async function loadFeaturedProject() {
             titleLink.href = url.href;
             titleLink.textContent = projectTitle;
             title.appendChild(titleLink);
-            details.append(kicker, title);
             const authorIds = Array.isArray(project.authors) ? project.authors : [];
+            if (upcoming) {
+                homeCountdown = createReleaseCountdown(project, render);
+                if (!homeCountdown) {
+                    render();
+                    return;
+                }
+                homeCountdown.element.querySelector(".progression_bar")?.classList.add("progress_bar", "fancy");
+                details.appendChild(homeCountdown.element);
+            } else {
+                homeCountdown = null;
+            }
+            details.append(kicker, title);
             if (authorIds.length) {
                 const authorList = document.createElement("div");
                 authorList.className = "home_featured_authors";
@@ -461,23 +472,14 @@ async function loadFeaturedProject() {
                 });
                 if (authorList.childElementCount) details.appendChild(authorList);
             }
-            if (upcoming) {
-                homeCountdown = createReleaseCountdown(project, render);
-                if (!homeCountdown) {
-                    render();
-                    return;
-                }
-                homeCountdown.element.querySelector(".progression_bar")?.classList.add("progress_bar", "fancy");
-                details.appendChild(homeCountdown.element);
-            } else {
-                homeCountdown = null;
+            if (!upcoming) {
                 const date = document.createElement("p");
                 date.textContent = `Sorti le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(project.release_date))}`;
                 details.appendChild(date);
             }
             const actions = renderers.createRenderer(project)?.createLinkDisplay?.();
             if (actions?.childElementCount) {
-                actions.className = "home_featured_links call_action";
+                actions.classList.add("home_featured_links");
                 details.appendChild(actions);
             }
             card.append(cover, details);
@@ -573,7 +575,7 @@ function setDocumentTitle(title, branded = true) {
 
 function navigationUrl(view = "home") {
     const url = new URL(window.location);
-    ["project", "book", "track", "game", "merch", "cart", "orders", "author", "page", "article", "article_edit", "news", "article_search", "article_category", "article_tag", "article_order", "news_search", "news_category", "news_tag", "news_order", "order_success", "order_cancel", "from", "search", "type", "order"].forEach(name => url.searchParams.delete(name));
+    ["project", "book", "track", "game", "merch", "cart", "orders", "author", "exclusif", "page", "article", "article_edit", "news", "article_search", "article_category", "article_tag", "article_order", "news_search", "news_category", "news_tag", "news_order", "order_success", "order_cancel", "from", "search", "type", "order"].forEach(name => url.searchParams.delete(name));
     if (view === "projects") url.searchParams.set("search", "");
     if (view === "merch") url.searchParams.set("merch", "");
     if (view === "cart") url.searchParams.set("cart", "");
@@ -588,6 +590,7 @@ function clearAuthorPage() {
     authorPaletteCleanup = null;
     authorPage?.remove();
     authorPage = null;
+    document.body.classList.remove("author_exclusive");
 }
 
 async function showAuthorPanel(addHistory = true) {
@@ -1086,9 +1089,10 @@ async function showPublicAuthor(id, addHistory = true) {
     cartPage = null;
     pages.unload();
     clearAuthorPage();
+    document.body.classList.toggle("author_exclusive", new URLSearchParams(window.location.search).get("exclusif") === "true");
     authorPage = document.createElement("main");
     authorPage.className = "public_author ver";
-    authorPage.textContent = "Chargement…";
+    if (!document.body.classList.contains("author_exclusive")) authorPage.textContent = "Chargement…";
     document.querySelector("header")?.after(authorPage);
     try {
         const [authorResponse, projectResponse, articles] = await Promise.all([
@@ -2216,7 +2220,7 @@ function projectUrl(renderer, fromSearch = false) {
     return url;
 }
 
-function showProject(renderer, addHistory = true, fromSearch = false, authorizedProject = null, editorStatus = "") {
+function showProject(renderer, addHistory = true, fromSearch = false, authorizedProject = null, editorStatus = "", editorTab = "informations") {
     if (!renderer) return;
     const requestId = ++viewRequestId;
     clearAuthorPage();
@@ -2250,10 +2254,10 @@ function showProject(renderer, addHistory = true, fromSearch = false, authorized
         const navigation = root.querySelector(".nav.back");
         root.insertBefore(tag, navigation ? navigation.nextSibling : root.firstChild);
     }
-    if (root && !isMerch) void loadAuthorProjectEditor(renderer, root, requestId, authorizedProject, editorStatus);
+    if (root && !isMerch) void loadAuthorProjectEditor(renderer, root, requestId, authorizedProject, editorStatus, editorTab);
 }
 
-async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProject = null, editorStatus = "") {
+async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProject = null, editorStatus = "", editorTab = "informations") {
     try {
         let project = authorizedProject;
         if (!project) {
@@ -2273,6 +2277,7 @@ async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProj
         if (index === -1) container.datas.push(project);
         else container.datas[index] = project;
 
+        const workspace = createProjectWorkspace(`${API_URL}/user/project/${encodeURIComponent(project.id)}/workspace`);
         const editor = createAuthorProjectEditor(project, root, async changes => {
             const saveResponse = await fetch(`${API_URL}/user/project/${encodeURIComponent(project.id)}`, {
                 method: "POST",
@@ -2299,13 +2304,12 @@ async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProj
             if (projectIndex === -1) container.datas.push(result);
             else container.datas[projectIndex] = result;
             const updatedRenderer = container.createRenderer(result);
-            showProject(updatedRenderer, false, new URLSearchParams(window.location.search).get("from") !== "author", result, "Projet enregistré.");
-        }, editorStatus);
+            showProject(updatedRenderer, false, new URLSearchParams(window.location.search).get("from") !== "author", result, "Projet enregistré.", editor.activeTab);
+        }, workspace, editorStatus);
         const preceding = root.querySelector(".project_upcoming_tag") || root.querySelector(".nav.back");
         root.insertBefore(editor, preceding ? preceding.nextSibling : root.firstChild);
-        const workspace = createProjectWorkspace(`${API_URL}/user/project/${encodeURIComponent(project.id)}/workspace`);
-        root.appendChild(workspace);
-        void workspace.load();
+        renderer.editorCleanup = editor.cleanup;
+        if (editorStatus) editor.open(editorTab);
     } catch (error) {
         console.error("Could not load the author project editor.", error);
     }

@@ -85,12 +85,9 @@ export function createProjectWorkspace(endpoint) {
     workspace.className = "project_workspace ver";
     workspace.hidden = true;
 
-    const tabs = document.createElement("div");
-    tabs.className = "content_tabs hor project_workspace_tabs";
-    tabs.setAttribute("role", "tablist");
     const panel = document.createElement("div");
     panel.className = "project_workspace_panel ver";
-    panel.setAttribute("role", "tabpanel");
+    workspace.setAttribute("role", "tabpanel");
     const status = document.createElement("p");
     status.className = "project_workspace_status";
     status.setAttribute("role", "status");
@@ -117,6 +114,10 @@ export function createProjectWorkspace(endpoint) {
     let messageTimer = null;
     let messageForm = null;
     let messageList = null;
+    let active = false;
+    let destroyed = false;
+    let loadPromise = null;
+    let activation = 0;
     const request = async (path, method, payload) => {
         const response = await fetch(`${endpoint}${path}`, {
             method,
@@ -284,7 +285,7 @@ export function createProjectWorkspace(endpoint) {
         });
 
         const form = document.createElement("form");
-        form.className = "project_workspace_form ver";
+        form.className = "project_workspace_form project_workspace_compose ver";
         const stateType = addSelect(form, "Type d’état", stateTypes, "note");
         const input = addField(form, "Nouvel état", "textarea", "Ajouter une étape au projet", 30);
         const submit = button("Ajouter un état");
@@ -382,7 +383,7 @@ export function createProjectWorkspace(endpoint) {
         });
 
         const form = document.createElement("form");
-        form.className = "project_workspace_form ver";
+        form.className = "project_workspace_form project_workspace_compose ver";
         const fileType = addSelect(form, "Type de fichier", fileTypes.map(([label, value]) => [label, value]), "file");
         const label = addField(form, "Nom du fichier", "text", "Docs production", 20);
         const url = addField(form, "Lien", "url", "https://…");
@@ -448,7 +449,7 @@ export function createProjectWorkspace(endpoint) {
 
         if (!messageForm) {
             messageForm = document.createElement("form");
-            messageForm.className = "project_workspace_form ver";
+            messageForm.className = "project_workspace_form project_workspace_compose ver";
             const input = addField(messageForm, "Message", "textarea", "Écrire un message", 130);
             const submit = button("Envoyer");
             submit.type = "submit";
@@ -488,65 +489,84 @@ export function createProjectWorkspace(endpoint) {
     function renderActiveTab() {
         if (!data) {
             panel.replaceChildren(status);
+            if (status.textContent !== "Chargement…") {
+                const retry = button("Réessayer", "author_editor_text_button");
+                retry.addEventListener("click", () => void workspace.activate(activeTab));
+                panel.appendChild(retry);
+            }
             return;
         }
         renderers[activeTab]?.();
-        panel.appendChild(status);
+        const compose = panel.querySelector(".project_workspace_compose");
+        if (compose) compose.querySelector("button[type='submit']").before(status);
+        else panel.appendChild(status);
     }
 
     async function checkMessages() {
-        if (activeTab !== 2 || !data) return;
+        if (!active || activeTab !== 2 || !data || destroyed) return;
         try {
             const signal = await request("/signal", "GET");
+            if (!active || activeTab !== 2 || destroyed) return;
             const current = messageSignal;
             messageSignal = signal;
-            if (current && (signal.latestId !== current.latestId || signal.count !== current.count)) {
+            if (!current || signal.latestId !== current.latestId || signal.count !== current.count) {
                 data = await request("", "GET");
-                renderActiveTab();
+                if (active && activeTab === 2 && !destroyed) renderActiveTab();
             }
+            if (status.textContent === "Impossible d’actualiser les messages.") status.textContent = "";
         } catch (error) {
             console.error("Could not check project messages.", error);
+            if (active && activeTab === 2 && !destroyed) status.textContent = "Impossible d’actualiser les messages.";
         }
     }
 
-    [
-        ["États", "fa-solid fa-list-check custom_icon solid-states"],
-        ["Fichiers", "fa-solid fa-folder-open custom_icon solid-project"],
-        ["Messages", "fa-solid fa-message custom_icon solid-messages"]
-    ].forEach(([label, iconClass], index) => {
-        const tab = button("", "content_tab", iconClass);
-        tab.setAttribute("role", "tab");
-        tab.setAttribute("aria-label", label);
-        tab.title = label;
-        tab.setAttribute("aria-selected", String(index === 0));
-        tab.addEventListener("click", () => {
-            activeTab = index;
-            tabs.querySelectorAll("[role='tab']").forEach(item => item.setAttribute("aria-selected", "false"));
-            tab.setAttribute("aria-selected", "true");
-            renderActiveTab();
-        });
-        tabs.appendChild(tab);
-    });
-    workspace.append(tabs, panel);
+    workspace.appendChild(panel);
 
-    workspace.load = async () => {
+    async function load() {
         try {
             data = await request("", "GET");
             const activeAuthor = data.authors[0];
             activeAuthorId = activeAuthor?.id ?? null;
             canModerate = Boolean(activeAuthor?.canModerate);
             if (activeAuthorId === null) throw new Error("Aucun auteur autorisé pour ce projet.");
-            workspace.hidden = false;
             status.textContent = "";
-            renderActiveTab();
-            messageSignal = await request("/signal", "GET");
-            if (messageTimer) clearInterval(messageTimer);
-            messageTimer = setInterval(() => void checkMessages(), 5000);
         } catch (error) {
-            workspace.hidden = true;
-            status.textContent = "";
+            data = null;
+            status.textContent = error.message || "Impossible de charger l’espace du projet.";
             console.error("Could not load the project workspace.", error);
         }
+    }
+
+    workspace.activate = async index => {
+        const currentActivation = ++activation;
+        active = true;
+        activeTab = index;
+        workspace.hidden = false;
+        if (messageTimer) clearInterval(messageTimer);
+        messageTimer = null;
+        if (!data) {
+            status.textContent = "Chargement…";
+            renderActiveTab();
+            if (!loadPromise) loadPromise = load().finally(() => { loadPromise = null; });
+            await loadPromise;
+        }
+        if (!active || destroyed || currentActivation !== activation) return;
+        renderActiveTab();
+        if (activeTab === 2 && data) {
+            void checkMessages();
+            messageTimer = setInterval(() => void checkMessages(), 5000);
+        }
+    };
+    workspace.deactivate = () => {
+        activation++;
+        active = false;
+        workspace.hidden = true;
+        if (messageTimer) clearInterval(messageTimer);
+        messageTimer = null;
+    };
+    workspace.destroy = () => {
+        destroyed = true;
+        workspace.deactivate();
     };
     return workspace;
 }

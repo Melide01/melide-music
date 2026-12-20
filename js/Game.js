@@ -67,9 +67,9 @@ export class VideoGame {
         
         const title = document.createElement("h2"); title.textContent = this.title;
         const description = document.createElement("span"); description.textContent = this.description;
-        details.append(title, description, this.createAuthorDisplay());
         this.releaseCountdown = createReleaseCountdown(this.data);
         if (this.releaseCountdown) details.appendChild(this.releaseCountdown.element);
+        details.append(title, description, this.createAuthorDisplay());
         details.appendChild(this.createLinkDisplay());
         content.appendChild(details); game.appendChild(content);
         section.appendChild(game);
@@ -97,7 +97,7 @@ export class VideoGame {
 
     createAuthorDisplay() { const display = document.createElement("div"); display.className = "hor pfp_display"; this.authorProfiles().forEach(author => display.appendChild(createAuthorAvatar(author))); return display; }
 
-    createLinkDisplay() { const actions = document.createElement("div"); actions.className = "ver call_action align"; this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); }); return actions; }
+    createLinkDisplay() { const actions = document.createElement("div"); actions.className = "call_action project_links"; this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); }); return actions; }
 
     linkService(url) {
         if (/store\.steampowered|steamcommunity/i.test(url)) return { icon: "fa-brands fa-steam", label: "Steam" };
@@ -110,7 +110,7 @@ export class VideoGame {
         return { icon: "fa-solid fa-arrow-up-right-from-square", label: "" };
     }
 
-    unload() { this.releaseCountdown?.destroy(); this.releaseCountdown = null; if (this.hero) this.hero.unload(); if (this.page) this.page.unload(); if (this.element) this.element.remove(); this.hero = null; this.page = null; this.element = null; }
+    unload() { this.editorCleanup?.(); this.editorCleanup = null; this.releaseCountdown?.destroy(); this.releaseCountdown = null; if (this.hero) this.hero.unload(); if (this.page) this.page.unload(); if (this.element) this.element.remove(); this.hero = null; this.page = null; this.element = null; }
 }
 
 export { VideoGame as Game };

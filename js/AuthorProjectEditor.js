@@ -38,7 +38,8 @@ function addLinkRow(rows, link = {}) {
     const row = document.createElement("div");
     row.className = "author_editor_link_row";
     const label = makeInput("Nom du lien", "text", link.label || "");
-    const address = makeInput("Adresse", "url", link.url || "");
+    const address = makeInput("Adresse", "text", link.url || "");
+    address.input.inputMode = "url";
     address.input.placeholder = "https://…";
     const remove = document.createElement("button");
     remove.type = "button";
@@ -171,13 +172,63 @@ export function translateAuthorError(message, fallback) {
     return /[àâçéèêëîïôûùüÿœ’]/i.test(message || "") ? message : fallback;
 }
 
-export function createAuthorProjectEditor(project, root, onSave, initialStatus = "") {
+export function createAuthorProjectEditor(project, root, onSave, workspace, initialStatus = "") {
+    const wrapper = document.createElement("div");
+    wrapper.className = "author_project_edit";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "author_editor_text_button";
+    open.textContent = "Éditer";
+    const dialog = document.createElement("dialog");
+    dialog.className = "author_project_dialog";
+    dialog.setAttribute("aria-label", "Éditer le projet");
+    const header = document.createElement("div");
+    header.className = "author_project_dialog_header";
+    const heading = document.createElement("h2");
+    heading.textContent = "Éditer le projet";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "author_editor_text_button";
+    close.textContent = "Fermer";
+    let dialogCloseTimer = 0;
+    const finishDialogClose = () => {
+        window.clearTimeout(dialogCloseTimer);
+        if (dialog.open) dialog.close();
+        dialog.classList.remove("is-closing");
+    };
+    const closeDialog = () => {
+        if (!dialog.open || dialog.classList.contains("is-closing")) return;
+        dialog.classList.add("is-closing");
+        dialogCloseTimer = window.setTimeout(finishDialogClose, 250);
+    };
+    close.addEventListener("click", closeDialog);
+    dialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeDialog();
+    });
+    dialog.addEventListener("animationend", event => {
+        if (event.target === dialog && event.animationName === "author-project-dialog-out") {
+            finishDialogClose();
+        }
+        if (event.animationName === "author-project-tab-in") {
+            event.target.classList.remove("is-entering");
+        }
+    });
+    header.append(heading, close);
+    const tabs = document.createElement("div");
+    tabs.className = "author_project_tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Édition du projet");
+    const content = document.createElement("div");
+    content.className = "author_project_dialog_content";
     const editor = document.createElement("form");
     editor.className = "author_project_editor";
+    editor.id = `author-project-editor-${project.id}`;
     const toolbar = document.createElement("div");
     toolbar.className = "author_project_toolbar";
     const save = document.createElement("button");
     save.type = "submit";
+    save.setAttribute("form", editor.id);
     save.className = "author_editor_save";
     save.textContent = "Sauvegarder";
     const unsaved = document.createElement("span");
@@ -190,54 +241,19 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     status.textContent = initialStatus;
-    toolbar.append(save, unsaved, status);
-    editor.appendChild(toolbar);
+    toolbar.append(unsaved, status, save);
 
     const metadata = project.metadata && typeof project.metadata === "object" ? { ...project.metadata } : {};
-    const title = root.querySelector(".track h2, .book h2, .game h2");
     const titleInput = makeInput("Titre du projet", "text", project.title);
     titleInput.input.required = true;
     titleInput.input.maxLength = 250;
-    titleInput.label.hidden = true;
-    if (title) {
-        const titleButton = makeButton("Modifier le titre", "fa-solid fa-pen");
-        titleButton.classList.add("author_editor_title_button");
-        title?.after(titleButton, titleInput.label);
-        titleButton.addEventListener("click", () => {
-            titleInput.label.hidden = !titleInput.label.hidden;
-            if (!titleInput.label.hidden) titleInput.input.focus();
-        });
-    } else {
-        editor.appendChild(titleInput.label);
-    }
-
-    const image = root.querySelector(".track img, .book img, .game img");
-    const imageSurface = root.querySelector(".game .game_hero_container") ||
-        image?.closest(".track_thumbnail, .game_icon") ||
-        image?.parentElement;
     const thumbnailInput = makeInput("Adresse de l’image", "text", metadata.thumbnail || "");
     thumbnailInput.input.placeholder = "https://… ou /assets/…";
-    thumbnailInput.label.hidden = true;
-    if (imageSurface) {
-        imageSurface.classList.add("author_editor_image_surface");
-        const imageButton = makeButton("Modifier l’image", "fa-solid fa-pen");
-        imageButton.classList.add("author_editor_image_button");
-        imageSurface.append(imageButton, thumbnailInput.label);
-        imageButton.addEventListener("click", () => {
-            thumbnailInput.label.hidden = !thumbnailInput.label.hidden;
-            if (!thumbnailInput.label.hidden) thumbnailInput.input.focus();
-        });
-    } else {
-        editor.appendChild(thumbnailInput.label);
-    }
-
-    const infoToggle = document.createElement("button");
-    infoToggle.type = "button";
-    infoToggle.className = "author_editor_text_button";
-    infoToggle.textContent = "Modifier les informations";
     const infoFields = document.createElement("div");
     infoFields.className = "author_editor_info_fields";
-    infoFields.hidden = true;
+    infoFields.classList.add("author_project_tab_panel");
+    infoFields.id = `author-project-info-${project.id}`;
+    infoFields.setAttribute("role", "tabpanel");
     const description = makeInput("Description", "textarea", metadata.description || "");
     description.input.rows = 3;
     const album = makeInput("Album", "text", metadata.album || "");
@@ -246,31 +262,19 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     albumOrder.input.step = "1";
     const creationDate = makeInput("Date de création", "datetime-local", localDateTime(project.creation_date));
     const releaseDate = makeInput("Date de sortie", "datetime-local", localDateTime(project.release_date));
-    infoFields.append(description.label, album.label, albumOrder.label, creationDate.label, releaseDate.label);
-    infoToggle.addEventListener("click", () => {
-        infoFields.hidden = !infoFields.hidden;
-        if (!infoFields.hidden) description.input.focus();
-    });
+    infoFields.append(titleInput.label, thumbnailInput.label, description.label, album.label, albumOrder.label, creationDate.label, releaseDate.label);
 
-    const controls = document.createElement("div");
-    controls.className = "author_editor_controls";
-    controls.append(infoToggle);
     let lyricsSections = null;
+    let lyricsPanel = null;
+    let activateLyrics = () => {};
+    let deactivateLyrics = () => {};
     if (String(project.type).toLowerCase() === "track") {
         lyricsSections = parseLyrics(metadata.lyrics || "");
-        const lyricsEditor = document.createElement("dialog");
-        lyricsEditor.className = "author_lyrics_editor";
-        lyricsEditor.setAttribute("aria-label", "Modifier les paroles");
-        const lyricsHeader = document.createElement("div");
-        lyricsHeader.className = "author_lyrics_header";
-        const lyricsTitle = document.createElement("h2");
-        lyricsTitle.textContent = "Modifier les paroles";
-        const closeLyrics = document.createElement("button");
-        closeLyrics.type = "button";
-        closeLyrics.className = "author_editor_text_button";
-        closeLyrics.textContent = "Fermer";
-        closeLyrics.addEventListener("click", () => lyricsEditor.close());
-        lyricsHeader.append(lyricsTitle, closeLyrics);
+        lyricsPanel = document.createElement("div");
+        lyricsPanel.className = "author_lyrics_panel";
+        lyricsPanel.classList.add("author_project_tab_panel");
+        lyricsPanel.id = `author-project-lyrics-${project.id}`;
+        lyricsPanel.setAttribute("role", "tabpanel");
         const lyricsToolbar = document.createElement("div");
         lyricsToolbar.className = "author_lyrics_toolbar";
         const addSection = document.createElement("button");
@@ -503,34 +507,28 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
             lyricsList.lastElementChild?.querySelector(".author_lyrics_section_type")?.focus();
         });
         lyricsToolbar.append(syncStatus, syncButton, addSection);
-        lyricsEditor.append(lyricsHeader, lyricsList, lyricsToolbar);
-        lyricsEditor.addEventListener("close", () => {
+        const lyricsDock = document.createElement("div");
+        lyricsDock.className = "author_lyrics_dock";
+        lyricsDock.appendChild(lyricsToolbar);
+        lyricsPanel.append(lyricsList, lyricsDock);
+        deactivateLyrics = () => {
             unwatchAudio?.();
             unwatchAudio = null;
-            if (audioUrl) page_audio_controls.mount(document.body);
-        });
+            if (page_audio_controls.element?.parentNode === lyricsDock) page_audio_controls.mount(document.body);
+        };
         renderLyrics();
-        const lyricsToggle = document.createElement("button");
-        lyricsToggle.type = "button";
-        lyricsToggle.className = "author_editor_text_button";
-        lyricsToggle.textContent = metadata.lyrics ? "Modifier les paroles" : "Ajouter des paroles";
-        lyricsToggle.addEventListener("click", () => {
-            lyricsEditor.showModal();
+        activateLyrics = () => {
             if (audioUrl) {
                 page_audio_controls.load({ url: audioUrl, title: project.title || metadata.title || "Morceau", cover: metadata.thumbnail || null });
-                page_audio_controls.mount(lyricsEditor);
+                page_audio_controls.mount(lyricsDock);
             }
             unwatchAudio?.();
             unwatchAudio = page_audio_controls.watch(refreshSync);
-            closeLyrics.focus();
-        });
-        controls.append(lyricsToggle, lyricsEditor);
+        };
     }
 
-    const linksContainer = root.querySelector(".call_action");
     const linksEditor = document.createElement("div");
     linksEditor.className = "author_editor_links";
-    linksEditor.hidden = true;
     normalizedLinks(metadata.links).forEach(link => addLinkRow(linksEditor, link));
     const addLink = document.createElement("button");
     addLink.type = "button";
@@ -538,22 +536,93 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     addLink.textContent = "Ajouter un lien";
     addLink.addEventListener("click", () => addLinkRow(linksEditor));
     linksEditor.appendChild(addLink);
-    const toggleLinks = document.createElement("button");
-    toggleLinks.type = "button";
-    toggleLinks.className = "author_editor_text_button";
-    toggleLinks.textContent = metadata.links?.length ? "Modifier les liens" : "Ajouter un lien";
-    toggleLinks.addEventListener("click", () => {
-        linksEditor.hidden = !linksEditor.hidden;
-        if (!linksEditor.hidden) linksEditor.querySelector("input")?.focus();
-    });
-    if (linksContainer) {
-        linksContainer.append(toggleLinks, linksEditor);
-    } else {
-        controls.append(toggleLinks);
-        editor.appendChild(linksEditor);
-    }
+    const linksHeading = document.createElement("h3");
+    linksHeading.textContent = "Liens";
+    const linksSection = document.createElement("div");
+    linksSection.className = "author_editor_info_links";
+    linksSection.append(linksHeading, linksEditor);
+    infoFields.appendChild(linksSection);
+    editor.appendChild(infoFields);
+    if (lyricsPanel) editor.appendChild(lyricsPanel);
+    workspace.id = `author-project-workspace-${project.id}`;
+    workspace.classList.add("author_project_tab_panel");
+    content.append(editor, workspace);
+    dialog.append(header, tabs, content, toolbar);
+    wrapper.append(open, dialog);
 
-    editor.append(controls, infoFields);
+    const definitions = [
+        { key: "informations", label: "Informations", icon: "fa-circle-info", panel: infoFields },
+        ...(lyricsPanel ? [{ key: "paroles", label: "Paroles", icon: "fa-music", panel: lyricsPanel }] : []),
+        ...[["États", "fa-list-check"], ["Fichiers", "fa-folder-open"], ["Messages", "fa-message"]]
+            .map(([label, icon], index) => ({ key: label, label, icon, panel: workspace, index }))
+    ];
+    let activeTab = "informations";
+    function selectTab(key) {
+        const selected = definitions.find(item => item.key === key) || definitions[0];
+        deactivateLyrics();
+        workspace.deactivate();
+        activeTab = selected.key;
+        wrapper.activeTab = activeTab;
+        editor.hidden = selected.panel === workspace;
+        infoFields.hidden = selected.panel !== infoFields;
+        if (lyricsPanel) lyricsPanel.hidden = selected.panel !== lyricsPanel;
+        tabs.querySelectorAll("[role='tab']").forEach(tab => {
+            const active = tab.dataset.tab === activeTab;
+            tab.setAttribute("aria-selected", String(active));
+            tab.tabIndex = active ? 0 : -1;
+        });
+        selected.panel.setAttribute("aria-labelledby", `author-project-tab-${project.id}-${selected.key}`);
+        selected.panel.classList.remove("is-entering");
+        void selected.panel.offsetWidth;
+        selected.panel.classList.add("is-entering");
+        content.scrollTop = 0;
+        if (selected.panel === workspace) void workspace.activate(selected.index);
+        else if (selected.panel === lyricsPanel && dialog.open) activateLyrics();
+    }
+    definitions.forEach(item => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.id = `author-project-tab-${project.id}-${item.key}`;
+        tab.dataset.tab = item.key;
+        tab.setAttribute("aria-label", item.label);
+        tab.title = item.label;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", item.panel.id);
+        const icon = document.createElement("i");
+        icon.className = `fa-solid ${item.icon}`;
+        icon.setAttribute("aria-hidden", "true");
+        tab.appendChild(icon);
+        tab.addEventListener("click", () => selectTab(item.key));
+        tabs.appendChild(tab);
+    });
+    tabs.addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const index = definitions.findIndex(item => item.key === activeTab);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? definitions.length - 1
+            : (index + (event.key === "ArrowRight" ? 1 : -1) + definitions.length) % definitions.length;
+        selectTab(definitions[next].key);
+        tabs.children[next].focus();
+    });
+    wrapper.open = (key = activeTab) => {
+        window.clearTimeout(dialogCloseTimer);
+        dialogCloseTimer = 0;
+        dialog.classList.remove("is-closing");
+        if (!dialog.open) dialog.showModal();
+        selectTab(key);
+        tabs.querySelector("[aria-selected='true']")?.focus();
+    };
+    open.addEventListener("click", () => wrapper.open());
+    dialog.addEventListener("close", () => {
+        deactivateLyrics();
+        workspace.deactivate();
+    });
+    wrapper.cleanup = () => {
+        deactivateLyrics();
+        workspace.destroy();
+        finishDialogClose();
+    };
+    selectTab(activeTab);
     const formSnapshot = () => JSON.stringify({
         title: titleInput.input.value,
         thumbnail: thumbnailInput.input.value,
@@ -567,7 +636,10 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
         lyrics: lyricsSections
     });
     let savedSnapshot = formSnapshot();
-    const updateUnsaved = () => { unsaved.hidden = formSnapshot() === savedSnapshot; };
+    const updateUnsaved = () => {
+        unsaved.hidden = formSnapshot() === savedSnapshot;
+        if (!unsaved.hidden && status.textContent === "Projet enregistré.") status.textContent = "";
+    };
     root.addEventListener("input", updateUnsaved);
     root.addEventListener("change", updateUnsaved);
     root.addEventListener("click", updateUnsaved);
@@ -575,6 +647,9 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
     root.addEventListener("keydown", event => {
         if (event.key === "ArrowUp" || event.key === "ArrowDown") updateUnsaved();
     });
+    editor.addEventListener("invalid", event => {
+        if (infoFields.contains(event.target)) selectTab("informations");
+    }, true);
     editor.addEventListener("submit", async event => {
         event.preventDefault();
         save.disabled = true;
@@ -645,5 +720,5 @@ export function createAuthorProjectEditor(project, root, onSave, initialStatus =
         }
     });
 
-    return editor;
+    return wrapper;
 }

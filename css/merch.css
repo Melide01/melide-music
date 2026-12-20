@@ -218,14 +218,10 @@
 }
 .home_featured_details { width: 100%; min-width: 0; }
 .home_featured_card h2 { overflow-wrap: anywhere; }
-.home_featured_authors,
-.home_featured_links { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1em; }
-.home_featured_links { flex-direction: row; }
+.home_featured_authors { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1em; }
+.home_featured_links { margin-bottom: 1em; }
 .home_featured_authors a { display: inline-flex; align-items: center; gap: .4rem; color: var(--fg-3); }
 .home_featured_authors img { width: 2rem; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
-.home_featured_links > a,
-.home_featured_links > button { display: inline-flex; align-items: center; gap: .4rem; }
-.home_featured_links.call_action > a > p { display: block; }
 .home_featured_card a:focus-visible,
 .home_featured_card button:focus-visible { outline: 2px solid var(--fg-2); outline-offset: 3px; }
 

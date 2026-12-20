@@ -1,14 +1,24 @@
-.call_action > .track_audio_play {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    align-self: flex-start;
+.track_heading { align-items: center; gap: 1rem; margin-top: 1rem; }
+.track_heading_content { flex: 1 1 auto; min-width: 0; }
+.track_audio_play {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 4rem;
     box-sizing: border-box;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 4rem;
+    height: 4rem;
     padding: 0;
-    border-radius: calc(var(--space) * var(--border-radius) / 1.75);
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--fg-2);
+    color: var(--bg-1);
+    cursor: pointer;
+    font-size: 1.5em;
+    transition: filter 120ms ease, transform 120ms ease;
 }
+.track_audio_play:hover { filter: brightness(1.1); }
+.track_audio_play:active { transform: scale(.96); }
+.track_audio_play:focus-visible { outline: 2px solid var(--fg-2); outline-offset: 3px; }
 
 .track_waveform {
     --bar-low-color: #006b55;

@@ -52,9 +52,9 @@ export class Book {
         const content = document.createElement("div"); content.className = "ver";
         const title = document.createElement("h2"); title.textContent = this.title;
         const description = document.createElement("span"); description.textContent = this.description;
-        content.append(title, this.createAuthorDisplay(), description);
         this.releaseCountdown = createReleaseCountdown(this.data);
         if (this.releaseCountdown) content.appendChild(this.releaseCountdown.element);
+        content.append(title, this.createAuthorDisplay(), description);
         content.appendChild(this.createLinkDisplay());
         wrapper.append(image, content);
         book.appendChild(wrapper);
@@ -75,7 +75,7 @@ export class Book {
     }
 
     createLinkDisplay() {
-        const actions = document.createElement("div"); actions.className = "ver call_action align";
+        const actions = document.createElement("div"); actions.className = "call_action project_links";
         this.links.forEach(link => { const shop = isShopLink(link.url); const service = this.linkService(link.url); const anchor = document.createElement("a"); anchor.href = link.url; if (!shop) { anchor.target = "_blank"; anchor.rel = "noreferrer"; } const icon = document.createElement("i"); icon.className = shop ? "fa-solid fa-bag-shopping" : service.icon; const label = document.createElement("p"); label.textContent = shop ? "Acheter" : link.label || service.label || "Lien"; anchor.append(icon, label); actions.appendChild(anchor); });
         return actions;
     }
@@ -105,6 +105,8 @@ export class Book {
     }
 
     unload() {
+        this.editorCleanup?.();
+        this.editorCleanup = null;
         this.releaseCountdown?.destroy();
         this.releaseCountdown = null;
         if (this.book_element) this.book_element.remove();

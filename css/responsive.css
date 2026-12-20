@@ -17,7 +17,8 @@
         --padding: 1em;
         font-size: 1.25em;
     }
-    a:has(>i.fa-brands) > p { display: none; }
+    a:has(>i.fa-brands) > p { display: none !important; }
+    a:has(>i.fa-brands) > i { font-size: 1.5rem; }
 
     .explicative_icons>*>p { display: block; }
     .explicative_icons>*:not(.except)>i { display: none; }

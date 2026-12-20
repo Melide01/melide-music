@@ -33,6 +33,17 @@
     color: var(--author-fg, var(--fg-1));
     font-family: var(--font-sans);
 }
+body.author_exclusive { padding: 0; }
+body.author_exclusive > header,
+body.author_exclusive > main:not(.public_author) { display: none; }
+body.author_exclusive > .public_author {
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    border-radius: 0;
+}
 .public_author_header {
     display: flex;
     align-items: center;
@@ -122,8 +133,6 @@
 }
 
 .project_workspace[hidden] { display: none; }
-.project_workspace_tabs { gap: calc(var(--space) * var(--gap) * 2); }
-.project_workspace_tabs .content_tab { cursor: pointer; display: inline-flex; align-items: center; gap: .45em; }
 .project_workspace_file_controls { align-items: end; flex-wrap: wrap; gap: calc(var(--space) * var(--gap)); flex-wrap: wrap; }
 .project_workspace_file_controls input { flex: 1; }
 .project_workspace_file_controls :is(input, select) { width: auto; }
@@ -638,27 +647,88 @@
 .author_project_state.is_draft { opacity: .65; }
 .author_projects_empty { grid-column: 1 / -1; opacity: .8; }
 
+.author_project_edit { display: flex; justify-content: flex-end; width: 100%; }
+.author_project_dialog {
+    position: fixed;
+    inset: 0;
+    width: min(64rem, calc(100vw - 2rem));
+    height: min(52rem, calc(100dvh - 2rem));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--bg-4);
+    border-radius: calc(var(--space) * var(--border-radius));
+    background: var(--bg-1);
+    color: var(--fg-1);
+}
+.author_project_dialog[open] { display: flex; flex-direction: column; animation: author-project-dialog-in 200ms ease-out both; }
+.author_project_dialog[open]::backdrop { background: rgb(0 0 0 / 65%); animation: author-project-backdrop-in 200ms ease-out both; }
+.author_project_dialog.is-closing { animation: author-project-dialog-out 160ms ease-in both; }
+.author_project_dialog.is-closing::backdrop { animation: author-project-backdrop-out 160ms ease-in both; }
+.author_project_dialog_header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .8rem 1rem;
+}
+.author_project_dialog_header h2 { margin: 0; font-size: 1.15rem; }
+.author_project_tabs {
+    display: flex;
+    flex: 0 0 auto;
+    gap: .25rem;
+    overflow-x: auto;
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--bg-3);
+}
+.author_project_tabs button {
+    display: grid;
+    place-items: center;
+    flex: 1 0 2.75rem;
+    min-width: 2.75rem;
+    padding: .7rem .8rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--fg-1);
+    cursor: pointer;
+    font: inherit;
+}
+.author_project_tabs button[aria-selected="true"] { border-color: var(--fg-2); color: var(--fg-2); }
+.author_project_dialog_content {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 1rem;
+}
+.author_project_tab_panel.is-entering { animation: author-project-tab-in 180ms ease-out both; }
+.author_project_dialog :focus-visible { outline: 2px solid var(--fg-2); outline-offset: 2px; }
 .author_project_editor {
     display: flex;
     flex-direction: column;
     gap: .75rem;
     width: 100%;
-    margin: 0 0 calc(var(--space) * var(--margin) * 2);
     color: var(--fg-1);
 }
+.author_project_editor[hidden] { display: none; }
 
 .author_project_toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
-    padding-bottom: .65rem;
-    border-bottom: 1px solid var(--bg-3);
+    flex: 0 0 auto;
+    padding: .8rem 1rem;
+    border-top: 1px solid var(--bg-3);
 }
+.author_project_toolbar .author_editor_save { margin-left: auto; }
 
 .author_editor_status { min-height: 0; }
 .author_editor_unsaved { color: var(--fg-1); font-size: .85rem; }
-.author_editor_controls { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .author_editor_text_button {
     width: fit-content;
@@ -681,26 +751,78 @@
     max-width: 54rem;
 }
 
-.author_editor_info_fields > label:first-child { grid-column: 1 / -1; }
-
-.author_lyrics_editor {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100%;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--bg-1);
-    color: var(--fg-1);
+.author_editor_info_fields > label:nth-child(-n+3),
+.author_editor_info_links { grid-column: 1 / -1; }
+.author_editor_info_links h3 { margin: 0 0 .5rem; }
+.author_project_dialog :is(.project_workspace, .project_workspace_panel, .project_workspace_files, .project_workspace_messages, .project_workspace_timeline) {
+    min-width: 0;
+    max-width: 100%;
 }
-.author_lyrics_editor[open] { display: flex; flex-direction: column; }
-.author_lyrics_editor:not([open]) { display: none; }
-.author_lyrics_header,
+.author_project_dialog .project_workspace { margin: 0; }
+.author_project_dialog .project_workspace_messages { max-height: none; overflow: visible; }
+.author_project_dialog .project_workspace_file :is(a, span) { min-width: 0; overflow-wrap: anywhere; }
+.author_project_dialog .project_workspace_entry { min-width: 0; max-width: 100%; }
+.author_project_dialog .project_workspace_entry > :not(.dots) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.author_project_dialog .project_workspace_compose {
+    position: sticky;
+    z-index: 4;
+    bottom: 0;
+    flex: 0 0 auto;
+    max-height: min(45dvh, 24rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.author_lyrics_panel { display: flex; flex-direction: column; gap: .75rem; }
+.author_lyrics_panel[hidden] { display: none; }
+.author_lyrics_panel .author_lyrics_sections { flex: none; overflow: visible; padding: 0; }
+.author_lyrics_panel .author_lyrics_line { scroll-margin-bottom: min(40dvh, 16rem); }
+.author_lyrics_dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    max-height: min(40dvh, 16rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg-1);
+}
+.author_lyrics_dock .page_audio_controls { position: relative; width: 100%; box-shadow: none; }
+@media (max-width: 40rem) {
+    .author_project_dialog { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+    .author_project_dialog_content { padding: .75rem; }
+    .author_lyrics_dock .author_lyrics_toolbar { gap: .35rem; padding: .4rem; }
+    .author_lyrics_toolbar .author_editor_text_button { padding: .3rem .4rem; font-size: .75rem; }
+    .author_lyrics_sync_status { flex-basis: 100%; }
+    .author_lyrics_dock .page_audio_inner { gap: .3em .2em; padding: .4rem .5rem; }
+}
+
+@keyframes author-project-dialog-in {
+    from { opacity: 0; transform: translateY(.6rem) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes author-project-dialog-out {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(.35rem) scale(.985); }
+}
+@keyframes author-project-backdrop-in {
+    from { background: rgb(0 0 0 / 0%); }
+    to { background: rgb(0 0 0 / 65%); }
+}
+@keyframes author-project-backdrop-out {
+    from { background: rgb(0 0 0 / 65%); }
+    to { background: rgb(0 0 0 / 0%); }
+}
+@keyframes author-project-tab-in {
+    from { opacity: 0; transform: translateY(.35rem); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .author_project_dialog[open],
+    .author_project_dialog[open]::backdrop,
+    .author_project_dialog.is-closing,
+    .author_project_dialog.is-closing::backdrop,
+    .author_project_tab_panel.is-entering { animation-duration: 1ms; }
+}
+
 .author_lyrics_toolbar {
     display: flex;
     flex: 0 0 auto;
@@ -710,8 +832,6 @@
     padding: .8rem 1rem;
     background: var(--bg-1);
 }
-.author_lyrics_header { border-bottom: 1px solid var(--bg-3); }
-.author_lyrics_header h2 { margin: 0; font-size: 1.15rem; }
 .author_lyrics_toolbar { justify-content: flex-end; border-top: 1px solid var(--bg-3); flex-wrap: wrap; }
 .author_lyrics_sync_status { margin-right: auto; font-size: .85rem; opacity: .7; }
 .author_lyrics_sync_status:empty { display: none; }
@@ -719,7 +839,6 @@
 .author_lyrics_current[aria-pressed="true"] { color: var(--fg-1); border-color: var(--fg-1); }
 .author_lyrics_current[aria-pressed="false"] { opacity: .45; }
 .author_lyrics_line.is_sync_target { background: var(--bg-2); }
-.author_lyrics_editor .page_audio_controls { position: relative; flex: 0 0 auto; width: 100%; box-shadow: none; }
 .author_lyrics_sections { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: .75rem; overflow-y: auto; padding: 1rem; }
 .author_lyrics_section {
     display: flex;
@@ -853,38 +972,6 @@
 .author_lyrics_section.drop_target,
 .author_lyrics_line.drop_target { border-color: var(--fg-2); background-color: var(--bg-3); }
 
-.author_editor_title_button {
-    display: inline-grid;
-    vertical-align: middle;
-    margin-left: .35rem;
-}
-
-.author_editor_image_surface { position: relative; }
-
-.author_editor_image_button {
-    position: absolute;
-    z-index: 3;
-    top: .6rem;
-    left: .6rem;
-    background: var(--bg-1);
-    opacity: 0;
-}
-
-.author_editor_image_surface:hover > .author_editor_image_button,
-.author_editor_image_button:focus-visible { opacity: 1; }
-
-.author_editor_image_surface > .author_editor_field {
-    position: absolute;
-    z-index: 4;
-    top: 3rem;
-    left: .5rem;
-    width: min(18rem, 90%);
-    padding: .65rem;
-    border-radius: .5rem;
-    background: var(--bg-1);
-    box-shadow: 0 2px 12px var(--solid-black-1);
-}
-
 .author_editor_links {
     display: flex;
     flex-direction: column;
@@ -911,15 +998,15 @@
 .author_profile_form button:disabled { cursor: wait; opacity: .6; }
 
 @media (hover: none) {
-    .author_profile_photo_edit,
-    .author_editor_image_button { opacity: 1; }
+    .author_profile_photo_edit { opacity: 1; }
 }
 
 @media (max-width: 40rem) {
     .author_profile_header { align-items: center; }
     .author_profile_form,
     .author_editor_info_fields { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
-    .author_editor_info_fields > label:first-child { grid-column: auto; }
+    .author_editor_info_fields > label:nth-child(-n+3),
+    .author_editor_info_links { grid-column: auto; }
     .author_editor_link_row { grid-template-columns: minmax(0, 1fr); }
     .author_lyrics_sections { padding: .5rem; }
     .author_lyrics_section { padding: .5rem; }
