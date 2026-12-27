@@ -46,6 +46,7 @@ let cartAddInProgress = false;
 let authorBindingInProgress = false;
 let linkedAuthors = [];
 let homeCountdown = null;
+let releaseCalendarTimer = null;
 
 function relativeLuminance(channels) {
     const linear = channels.map(value => {
@@ -372,9 +373,221 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
+function eventDateLabel(event) {
+    const format = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
+    const start = new Date(event.starts_at);
+    if (!event.ends_at) return format.format(start);
+    const end = new Date(event.ends_at);
+    const day = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    const days = Math.round((day(end) - day(start)) / 86400000) + 1;
+    return `Du ${format.format(start)} au ${format.format(end)}${days > 1 ? ` (${days} jours)` : ""}`;
+}
+
+function openCalendarEvent() {
+    const match = window.location.hash.match(/^#evenement-(\d+)$/);
+    if (!match) return;
+    const details = document.getElementById(`evenement-${match[1]}`);
+    if (details) {
+        details.open = true;
+        details.scrollIntoView({ block: "center" });
+    }
+}
+
+window.addEventListener("hashchange", openCalendarEvent);
+
+function renderReleaseCalendar(projects, events) {
+    const section = homeElement?.querySelector(".home_release_calendar");
+    const calendar = section?.querySelector(".release_calendar");
+    if (!section || !calendar) return;
+
+    window.clearTimeout(releaseCalendarTimer);
+    releaseCalendarTimer = null;
+    const now = Date.now();
+    const openEvents = new Set([...calendar.querySelectorAll("details[open]")].map(item => item.id));
+    const upcoming = [
+        ...projects.filter(project => new Date(project.release_date).getTime() > now)
+            .map(project => ({ kind: "project", date: new Date(project.release_date), data: project })),
+        ...events.filter(event => new Date(event.ends_at || event.starts_at).getTime() > now)
+            .map(event => ({ kind: "event", date: new Date(event.starts_at), data: event }))
+    ].sort((a, b) => a.date - b.date);
+    if (!upcoming.length) {
+        section.hidden = true;
+        calendar.replaceChildren();
+        return;
+    }
+
+    const monthFormatter = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+    const dayFormatter = new Intl.DateTimeFormat("fr-FR", { day: "2-digit" });
+    const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const grouped = new Map();
+
+    upcoming.forEach(entry => {
+        const date = entry.date;
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+        if (!grouped.has(key)) grouped.set(key, { date, entries: [] });
+        grouped.get(key).entries.push(entry);
+    });
+
+    const fragment = document.createDocumentFragment();
+    grouped.forEach(({ date, entries }) => {
+        const month = document.createElement("section");
+        month.className = "release_calendar_month";
+
+        const heading = document.createElement("h3");
+        heading.textContent = monthFormatter.format(date);
+        month.appendChild(heading);
+
+        const list = document.createElement("div");
+        list.className = "release_calendar_list";
+        entries.forEach(entry => {
+            const releaseDate = entry.date;
+            const data = entry.data;
+            const dateBlock = document.createElement("time");
+            dateBlock.className = "release_calendar_date";
+            dateBlock.dateTime = releaseDate.toISOString();
+            const day = document.createElement("strong");
+            day.textContent = dayFormatter.format(releaseDate);
+            const time = document.createElement("span");
+            time.textContent = timeFormatter.format(releaseDate);
+            dateBlock.append(day, time);
+
+            const details = document.createElement("div");
+            details.className = "release_calendar_details";
+            const title = document.createElement("strong");
+            title.textContent = data.title || data.metadata?.title || "Projet sans titre";
+            const type = document.createElement("span");
+            const projectType = String(data.type || "").toLowerCase();
+            type.textContent = entry.kind === "event" ? `Événement · ${data.venue}`
+                : projectType === "track" ? "Musique"
+                : projectType === "book" ? "Livre"
+                : ["game", "videogame", "video_game"].includes(projectType) ? "Jeu vidéo" : "Projet";
+            details.append(title, type);
+            if (entry.kind === "project") {
+                const url = new URL("/", window.location.origin);
+                url.searchParams.set("project", String(data.id));
+                const item = document.createElement("a");
+                item.className = "release_calendar_item";
+                item.href = url.href;
+                const image = document.createElement("img");
+                image.src = data.metadata?.thumbnail || "/assets/placeholder.webp";
+                image.alt = "";
+                image.loading = "lazy";
+                item.append(dateBlock, image, details);
+                list.appendChild(item);
+            } else {
+                const event = document.createElement("details");
+                event.className = "release_calendar_event";
+                event.id = `evenement-${data.id}`;
+                event.open = openEvents.has(event.id);
+                const summary = document.createElement("summary");
+                summary.className = "release_calendar_item";
+                const icon = document.createElement("span");
+                icon.className = "release_calendar_event_icon";
+                icon.textContent = "♪";
+                icon.setAttribute("aria-hidden", "true");
+                summary.append(dateBlock, icon, details);
+                const content = document.createElement("div");
+                content.className = "release_calendar_event_content";
+                const when = document.createElement("p");
+                when.textContent = `${eventDateLabel(data)} (heure locale)`;
+                const where = document.createElement("p");
+                where.textContent = [data.venue, data.address].filter(Boolean).join(" · ");
+                content.append(when, where);
+                if (data.address) {
+                    const map = document.createElement("a");
+                    map.href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${data.venue}, ${data.address}`)}`;
+                    map.target = "_blank";
+                    map.rel = "noopener noreferrer";
+                    map.textContent = "Voir sur la carte";
+                    content.appendChild(map);
+                }
+                if (data.description) {
+                    const description = document.createElement("p");
+                    description.className = "release_calendar_description";
+                    description.textContent = data.description;
+                    content.appendChild(description);
+                }
+                if (data.authors.length) {
+                    const artists = document.createElement("p");
+                    artists.append("Artistes : ");
+                    data.authors.forEach((author, index) => {
+                        if (index) artists.append(", ");
+                        const link = document.createElement("a");
+                        link.href = `?author=${encodeURIComponent(author.slug || author.id)}`;
+                        link.textContent = author.name;
+                        artists.appendChild(link);
+                    });
+                    content.appendChild(artists);
+                }
+                if (data.projects.length) {
+                    const heading = document.createElement("strong");
+                    heading.textContent = "Setlist";
+                    const tracks = document.createElement("ol");
+                    data.projects.forEach(project => {
+                        const item = document.createElement("li");
+                        const link = document.createElement("a");
+                        link.href = `?project=${encodeURIComponent(project.id)}`;
+                        link.textContent = project.title || "Projet sans titre";
+                        item.appendChild(link);
+                        tracks.appendChild(item);
+                    });
+                    content.append(heading, tracks);
+                }
+                if (data.ticket_url) {
+                    const ticket = document.createElement("a");
+                    ticket.href = data.ticket_url;
+                    ticket.target = "_blank";
+                    ticket.rel = "noopener noreferrer";
+                    ticket.textContent = "Billetterie";
+                    content.appendChild(ticket);
+                }
+                event.append(summary, content);
+                list.appendChild(event);
+            }
+        });
+        month.appendChild(list);
+        fragment.appendChild(month);
+    });
+
+    calendar.replaceChildren(fragment);
+    section.hidden = false;
+
+    const nextChange = Math.min(...upcoming.map(entry => entry.kind === "project"
+        ? entry.date.getTime() : new Date(entry.data.ends_at || entry.data.starts_at).getTime()));
+    const delay = Math.min(Math.max(nextChange - Date.now(), 1000), 2147483647);
+    releaseCalendarTimer = window.setTimeout(() => renderReleaseCalendar(projects, events), delay);
+}
+
 async function loadFeaturedProject() {
     const section = homeElement?.querySelector(".home_featured");
     if (!section) return;
+    const calendarSection = homeElement?.querySelector(".home_release_calendar");
+    const projectsRequest = fetch(`${API_URL}/public/projects`, { cache: "no-store" }).then(async response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const projects = await response.json();
+        if (!Array.isArray(projects)) throw new Error("Réponse invalide du serveur.");
+        return projects;
+    });
+    const eventsRequest = fetch(`${API_URL}/public/events`, { cache: "no-store" }).then(async response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const events = await response.json();
+        if (!Array.isArray(events)) throw new Error("Réponse invalide du serveur.");
+        return events;
+    });
+    void Promise.allSettled([projectsRequest, eventsRequest]).then(([projectsResult, eventsResult]) => {
+        if (!calendarSection?.isConnected) return;
+        if (projectsResult.status === "rejected") {
+            console.error("Impossible de charger les sorties du calendrier.", projectsResult.reason);
+        }
+        if (eventsResult.status === "rejected") {
+            console.error("Impossible de charger les événements du calendrier.", eventsResult.reason);
+        }
+        const projects = projectsResult.status === "fulfilled" ? projectsResult.value.filter(project =>
+            project.state === "published" && project.release_date && Number.isFinite(new Date(project.release_date).getTime())
+        ) : [];
+        renderReleaseCalendar(projects, eventsResult.status === "fulfilled" ? eventsResult.value : []);
+        openCalendarEvent();
+    });
     try {
         const authorsRequest = fetch(`${API_URL}/public/authors`, { cache: "no-store" })
             .then(async response => {
@@ -387,13 +600,7 @@ async function loadFeaturedProject() {
                 console.error("Impossible de charger les auteurs du projet à la une.", error);
                 return null;
             });
-        const [response, authors] = await Promise.all([
-            fetch(`${API_URL}/public/projects`, { cache: "no-store" }),
-            authorsRequest
-        ]);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const projects = await response.json();
-        if (!Array.isArray(projects)) throw new Error("Réponse invalide du serveur.");
+        const [projects, authors] = await Promise.all([projectsRequest, authorsRequest]);
         if (!section.isConnected) return;
         const datedProjects = projects.filter(project =>
             project.state === "published" && project.release_date &&
@@ -490,8 +697,8 @@ async function loadFeaturedProject() {
     } catch (error) {
         console.error("Impossible de charger le projet à la une.", error);
         if (!section.isConnected) return;
-        section.textContent = "Impossible de charger le projet à la une.";
-        section.hidden = false;
+        section.replaceChildren();
+        section.hidden = true;
     }
 }
 
@@ -1887,6 +2094,8 @@ function showHome(addHistory = true) {
     pages.unload();
     homeCountdown?.destroy();
     homeCountdown = null;
+    window.clearTimeout(releaseCalendarTimer);
+    releaseCalendarTimer = null;
     if (homeElement) homeElement.innerHTML = homeContent;
     projectContainerElement.classList.add("closed");
     homeElement?.classList.remove("closed");
@@ -2254,7 +2463,33 @@ function showProject(renderer, addHistory = true, fromSearch = false, authorized
         const navigation = root.querySelector(".nav.back");
         root.insertBefore(tag, navigation ? navigation.nextSibling : root.firstChild);
     }
+    if (root && !isMerch) void loadProjectPerformances(renderer, root, requestId);
     if (root && !isMerch) void loadAuthorProjectEditor(renderer, root, requestId, authorizedProject, editorStatus, editorTab);
+}
+
+async function loadProjectPerformances(renderer, root, requestId) {
+    try {
+        const response = await fetch(`${API_URL}/public/events`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const events = await response.json();
+        if (!Array.isArray(events)) throw new Error("Réponse invalide du serveur.");
+        if (requestId !== viewRequestId || activeRenderer !== renderer || !root.isConnected) return;
+        const upcoming = events.filter(event => new Date(event.starts_at).getTime() > Date.now()
+            && event.projects.some(project => String(project.id) === String(renderer.id)));
+        if (!upcoming.length) return;
+        const list = document.createElement("section");
+        list.className = "project_performances";
+        const format = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
+        upcoming.forEach(event => {
+            const link = document.createElement("a");
+            link.href = `/#evenement-${encodeURIComponent(event.id)}`;
+            link.textContent = `Assister à cette performance en live le ${format.format(new Date(event.starts_at))} à ${event.venue}`;
+            list.appendChild(link);
+        });
+        root.appendChild(list);
+    } catch (error) {
+        console.error("Impossible de charger les performances du projet.", error);
+    }
 }
 
 async function loadAuthorProjectEditor(renderer, root, requestId, authorizedProject = null, editorStatus = "", editorTab = "informations") {
